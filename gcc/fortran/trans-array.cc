@@ -8197,7 +8197,6 @@ gfc_conv_expr_descriptor (gfc_se *se, gfc_expr *expr)
   int full;
   bool subref_array_target = false;
   bool deferred_array_component = false;
-  bool substr = false;
   gfc_expr *arg, *ss_expr;
 
   if (se->want_coarray || expr->rank == 0)
@@ -8247,9 +8246,6 @@ gfc_conv_expr_descriptor (gfc_se *se, gfc_expr *expr)
 	  && expr->ts.deferred
 	  && TREE_CODE (desc) == COMPONENT_REF)
 	deferred_array_component = true;
-
-      substr = info->ref && info->ref->next
-	       && info->ref->next->type == REF_SUBSTRING;
 
       /* A vector subscript always needs a temporary.  */
       subref_array_target = (is_subref_array (expr)
