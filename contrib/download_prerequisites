@@ -39,9 +39,11 @@ base_url="${base_url%/}/"
 echo_archives() {
     if "${with_gettext}"; then echo "${gettext}"; fi
     if "${only_gettext}"; then return; fi
-    echo "${gmp}"
-    echo "${mpfr}"
-    echo "${mpc}"
+    if "${with_math}"; then
+        echo "${gmp}"
+        echo "${mpfr}"
+        echo "${mpc}"
+    fi
     if [ ${graphite} -gt 0 ]; then echo "${isl}"; fi
 }
 
@@ -50,6 +52,7 @@ verify=1
 force=0
 only_gettext=false
 with_gettext=true
+with_math=true
 OS=$(uname)
 
 die() {
@@ -57,13 +60,6 @@ die() {
     exit 1
 }
 
-if command -v wget > /dev/null ; then
-  fetch='wget'
-elif command -v curl > /dev/null ; then
-  fetch='curl -LO'
-else
-  die "Install wget or curl"
-fi
 chksum_extension='sha512'
 directory='.'
 
@@ -87,6 +83,8 @@ The following options are available:
  --md5            use MD5 checksum to verify package integrity
  --only-gettext   inhibit downloading any package but gettext
  --no-gettext     skip gettext (for builds with NLS disabled)
+ --no-math        skip GMP, MPFR and MPC (use installed host libraries)
+ --math           download GMP, MPFR and MPC (default)
  --help           show this text and exit
  --version        show version information and exit
 
@@ -178,6 +176,12 @@ do
             --no-gettext)
                 with_gettext=false
                 ;;
+            --no-math)
+                with_math=false
+                ;;
+            --math)
+                with_math=true
+                ;;
             -*)
                 die "unknown option: ${arg}"
                 ;;
@@ -242,6 +246,20 @@ esac
 
 [ -d "${directory}" ]                                                         \
     || die "No such directory: ${directory}"
+
+# No download tools are necessary if the requested package set is empty.
+if [ -z "$(echo_archives)" ]; then
+    echo "No prerequisite downloads requested."
+    exit 0
+fi
+
+if command -v wget > /dev/null ; then
+  fetch='wget'
+elif command -v curl > /dev/null ; then
+  fetch='curl -LO'
+else
+  die "Install wget or curl"
+fi
 
 for ar in $(echo_archives)
 do
