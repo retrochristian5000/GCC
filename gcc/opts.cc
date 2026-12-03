@@ -1690,6 +1690,13 @@ print_filtered_help (unsigned int include_flags,
   bool found = false;
   bool displayed = false;
   char new_help[256];
+  auto append_help = [&new_help] (const char *text)
+    {
+      size_t used = strlen (new_help);
+      size_t len = MIN (strlen (text), sizeof (new_help) - used - 1);
+      memcpy (new_help + used, text, len);
+      new_help[used + len] = '\0';
+    };
 
   if (!opts->x_help_printed)
     opts->x_help_printed = XCNEWVAR (char, cl_options_count);
@@ -1847,15 +1854,15 @@ print_filtered_help (unsigned int include_flags,
 		  if (!(langset & lang_mask))
 		    {
 		      avail_for_lang = false;
-		      strcat (new_help, _("[available in "));
+		      append_help (_("[available in "));
 		      for (unsigned i = 0, n = 0; (1U << i) < CL_LANG_ALL; ++i)
 			if (langset & (1U << i))
 			  {
 			    if (n++)
-			      strcat (new_help, ", ");
-			    strcat (new_help, lang_names[i]);
+			      append_help (", ");
+			    append_help (lang_names[i]);
 			  }
-		      strcat (new_help, "]");
+		      append_help ("]");
 		    }
 		}
 	      if (!avail_for_lang)
@@ -1887,11 +1894,13 @@ print_filtered_help (unsigned int include_flags,
 		  else
 		    {
 		      if (option->cl_host_wide_int)
-			sprintf (new_help + strlen (new_help),
+			snprintf (new_help + strlen (new_help),
+				  sizeof (new_help) - strlen (new_help),
 				 _("%llu bytes"), (unsigned long long)
 				 *(unsigned HOST_WIDE_INT *) flag_var);
 		      else
-			sprintf (new_help + strlen (new_help),
+			snprintf (new_help + strlen (new_help),
+				  sizeof (new_help) - strlen (new_help),
 				 "%i", * (int *) flag_var);
 		    }
 		}
@@ -1914,20 +1923,20 @@ print_filtered_help (unsigned int include_flags,
 		{
 		  const struct cl_option *target
 		    = &cl_options[option->alias_target];
-		  sprintf (new_help + strlen (new_help), "%s%s",
-			   target->opt_text,
-			   option->alias_arg ? option->alias_arg : "");
+		  append_help (target->opt_text);
+		  if (option->alias_arg)
+		    append_help (option->alias_arg);
 		}
 	      else if (option->alias_target == OPT_SPECIAL_ignore)
-		strcat (new_help, ("[ignored]"));
+		append_help ("[ignored]");
 	      else
 		{
 		  /* Print the state for an on/off option.  */
 		  int ena = option_enabled (i, lang_mask, opts);
 		  if (ena > 0)
-		    strcat (new_help, _("[enabled]"));
+		    append_help (_("[enabled]"));
 		  else if (ena == 0)
-		    strcat (new_help, _("[disabled]"));
+		    append_help (_("[disabled]"));
 		}
 	    }
 

@@ -2209,7 +2209,7 @@ static GTY(()) rtx savres_routine_syms[N_SAVRES_REGISTERS][12];
 
 /* Temporary holding space for an out-of-line register save/restore
    routine name.  */
-static char savres_routine_name[30];
+static char savres_routine_name[64];
 
 /* Return the name for an out-of-line register save/restore routine.
    We are saving/restoring GPRs if GPR is true.  */
@@ -2301,20 +2301,24 @@ rs6000_savres_routine_name (int regno, int sel)
 	 to be saved.  */
       prefix = (sel & SAVRES_SAVE) ? "save" : "rest" ;
       if ((sel & SAVRES_REG) == SAVRES_GPR)
-	sprintf (savres_routine_name, "*%sGPR%s%s%.0d ; %s r%d-r31", prefix,
+	snprintf (savres_routine_name, sizeof (savres_routine_name),
+	          "*%sGPR%s%s%.0d ; %s r%d-r31", prefix,
 		 ((sel & SAVRES_LR) ? "x" : ""), (regno == 13 ? "" : "+"),
 		 (regno - 13) * 4, prefix, regno);
       else if ((sel & SAVRES_REG) == SAVRES_FPR)
-	sprintf (savres_routine_name, "*%sFP%s%.0d ; %s f%d-f31", prefix,
+	snprintf (savres_routine_name, sizeof (savres_routine_name),
+	          "*%sFP%s%.0d ; %s f%d-f31", prefix,
 		 (regno == 14 ? "" : "+"), (regno - 14) * 4, prefix, regno);
       else if ((sel & SAVRES_REG) == SAVRES_VR)
-	sprintf (savres_routine_name, "*%sVEC%s%.0d ; %s v%d-v31", prefix,
+	snprintf (savres_routine_name, sizeof (savres_routine_name),
+	          "*%sVEC%s%.0d ; %s v%d-v31", prefix,
 		 (regno == 20 ? "" : "+"), (regno - 20) * 8, prefix, regno);
       else
 	abort ();
     }
   else
-    sprintf (savres_routine_name, "%s%d%s", prefix, regno, suffix);
+    snprintf (savres_routine_name, sizeof (savres_routine_name),
+              "%s%d%s", prefix, regno, suffix);
 
   return savres_routine_name;
 }

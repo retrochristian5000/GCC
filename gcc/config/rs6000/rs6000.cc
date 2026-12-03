@@ -2570,7 +2570,7 @@ rs6000_debug_reg_global (void)
       HOST_WIDE_INT flags
 	= processor_target_table[rs6000_cpu_index].target_enable;
 
-      sprintf (flags_buffer, "-mcpu=%s flags", name);
+      snprintf (flags_buffer, sizeof (flags_buffer), "-mcpu=%s flags", name);
       rs6000_print_isa_options (stderr, 0, flags_buffer, flags);
     }
   else
@@ -2582,7 +2582,7 @@ rs6000_debug_reg_global (void)
       HOST_WIDE_INT flags
 	= processor_target_table[rs6000_tune_index].target_enable;
 
-      sprintf (flags_buffer, "-mtune=%s flags", name);
+      snprintf (flags_buffer, sizeof (flags_buffer), "-mtune=%s flags", name);
       rs6000_print_isa_options (stderr, 0, flags_buffer, flags);
     }
   else
@@ -2624,7 +2624,8 @@ rs6000_debug_reg_global (void)
 
     default:
       costly_str = costly_num;
-      sprintf (costly_num, "%d", (int)rs6000_sched_costly_dep);
+      snprintf (costly_num, sizeof (costly_num),
+                "%d", (int)rs6000_sched_costly_dep);
       break;
     }
 
@@ -2646,7 +2647,8 @@ rs6000_debug_reg_global (void)
 
     default:
       nop_str = nop_num;
-      sprintf (nop_num, "%d", (int)rs6000_sched_insert_nops);
+      snprintf (nop_num, sizeof (nop_num),
+                "%d", (int)rs6000_sched_insert_nops);
       break;
     }
 
@@ -6325,7 +6327,8 @@ rs6000_file_start (void)
 
   if (flag_verbose_asm)
     {
-      sprintf (buffer, "\n%s rs6000/powerpc options:", ASM_COMMENT_START);
+      snprintf (buffer, sizeof (buffer),
+                "\n%s rs6000/powerpc options:", ASM_COMMENT_START);
 
       if (rs6000_default_cpu != 0 && rs6000_default_cpu[0] != '\0')
 	{
@@ -21663,7 +21666,7 @@ machopic_output_stub (FILE *file, const char *symb, const char *stub)
 
       label++;
       local_label_0 = XALLOCAVEC (char, 16);
-      sprintf (local_label_0, "L%u$spb", label);
+      snprintf (local_label_0, 16, "L%u$spb", label);
 
       fprintf (file, "\tmflr r0\n");
       fprintf (file, "\tbcl 20,31,%s\n", local_label_0);
@@ -21840,7 +21843,7 @@ rs6000_elf_asm_out_constructor (rtx symbol, int priority)
 
   if (priority != DEFAULT_INIT_PRIORITY)
     {
-      sprintf (buf, ".ctors.%.5u",
+      snprintf (buf, sizeof (buf), ".ctors.%.5u",
 	       /* Invert the numbering so the linker puts us in the proper
 		  order; constructors are run from right to left, and the
 		  linker sorts in increasing order.  */
@@ -21871,7 +21874,7 @@ rs6000_elf_asm_out_destructor (rtx symbol, int priority)
 
   if (priority != DEFAULT_INIT_PRIORITY)
     {
-      sprintf (buf, ".dtors.%.5u",
+      snprintf (buf, sizeof (buf), ".dtors.%.5u",
 	       /* Invert the numbering so the linker puts us in the proper
 		  order; constructors are run from right to left, and the
 		  linker sorts in increasing order.  */
@@ -22079,7 +22082,7 @@ rs6000_xcoff_asm_output_anchor (rtx symbol)
 {
   char buffer[100];
 
-  sprintf (buffer, "$ + " HOST_WIDE_INT_PRINT_DEC,
+  snprintf (buffer, sizeof (buffer), "$ + " HOST_WIDE_INT_PRINT_DEC,
 	   SYMBOL_REF_BLOCK_OFFSET (symbol));
   fprintf (asm_out_file, "%s", SET_ASM_OP);
   RS6000_OUTPUT_BASENAME (asm_out_file, XSTR (symbol, 0));
@@ -27745,7 +27748,7 @@ get_ppc476_thunk_name (char name[32])
   gcc_assert (TARGET_LINK_STACK);
 
   if (USE_HIDDEN_LINKONCE)
-    sprintf (name, "__ppc476.get_thunk");
+    memcpy (name, "__ppc476.get_thunk", sizeof ("__ppc476.get_thunk"));
   else
     ASM_GENERATE_INTERNAL_LABEL (name, "LPPC476_", 0);
 }
@@ -28741,12 +28744,15 @@ emit_fusion_load (rtx load_reg, rtx addis_reg, rtx offset, const char *insn_str)
   rtx fuse_ops[10];
   char insn_template[80];
 
+  gcc_assert (strlen (insn_str) + sizeof (" %0,%2+%3@toc@l(%1)")
+	      <= sizeof (insn_template));
   fuse_ops[0] = load_reg;
   fuse_ops[1] = addis_reg;
 
   if (CONST_INT_P (offset) && satisfies_constraint_I (offset))
     {
-      sprintf (insn_template, "%s %%0,%%2(%%1)", insn_str);
+      snprintf (insn_template, sizeof (insn_template),
+                "%s %%0,%%2(%%1)", insn_str);
       fuse_ops[2] = offset;
       output_asm_insn (insn_template, fuse_ops);
     }
@@ -28755,10 +28761,12 @@ emit_fusion_load (rtx load_reg, rtx addis_reg, rtx offset, const char *insn_str)
 	   && XINT (offset, 1) == UNSPEC_TOCREL)
     {
       if (TARGET_ELF)
-	sprintf (insn_template, "%s %%0,%%2@toc@l(%%1)", insn_str);
+	snprintf (insn_template, sizeof (insn_template),
+	          "%s %%0,%%2@toc@l(%%1)", insn_str);
 
       else if (TARGET_XCOFF)
-	sprintf (insn_template, "%s %%0,%%2@l(%%1)", insn_str);
+	snprintf (insn_template, sizeof (insn_template),
+	          "%s %%0,%%2@l(%%1)", insn_str);
 
       else
 	gcc_unreachable ();
@@ -28774,10 +28782,12 @@ emit_fusion_load (rtx load_reg, rtx addis_reg, rtx offset, const char *insn_str)
     {
       rtx tocrel_unspec = XEXP (offset, 0);
       if (TARGET_ELF)
-	sprintf (insn_template, "%s %%0,%%2+%%3@toc@l(%%1)", insn_str);
+	snprintf (insn_template, sizeof (insn_template),
+	          "%s %%0,%%2+%%3@toc@l(%%1)", insn_str);
 
       else if (TARGET_XCOFF)
-	sprintf (insn_template, "%s %%0,%%2+%%3@l(%%1)", insn_str);
+	snprintf (insn_template, sizeof (insn_template),
+	          "%s %%0,%%2+%%3@l(%%1)", insn_str);
 
       else
 	gcc_unreachable ();
@@ -28789,7 +28799,8 @@ emit_fusion_load (rtx load_reg, rtx addis_reg, rtx offset, const char *insn_str)
 
   else if (TARGET_ELF && !TARGET_POWERPC64 && CONSTANT_P (offset))
     {
-      sprintf (insn_template, "%s %%0,%%2@l(%%1)", insn_str);
+      snprintf (insn_template, sizeof (insn_template),
+                "%s %%0,%%2@l(%%1)", insn_str);
 
       fuse_ops[2] = offset;
       output_asm_insn (insn_template, fuse_ops);

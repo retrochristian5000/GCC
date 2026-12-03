@@ -6465,7 +6465,7 @@ indirect_thunk_need_prefix (rtx_insn *insn)
 /* Fills in the label name that should be used for the indirect thunk.  */
 
 static void
-indirect_thunk_name (char name[32], unsigned int regno,
+indirect_thunk_name (char (&name)[32], unsigned int regno,
 		     enum indirect_thunk_prefix need_prefix,
 		     bool ret_p)
 {
@@ -6496,11 +6496,13 @@ indirect_thunk_name (char name[32], unsigned int regno,
 	    reg_prefix = TARGET_64BIT ? "r" : "e";
 	  else
 	    reg_prefix = "";
-	  sprintf (name, "__x86_%s_thunk%s_%s%s",
-		   ret, prefix, reg_prefix, reg_names[regno]);
+	  int len = snprintf (name, sizeof (name),
+			      "__x86_%s_thunk%s_%s%s",
+			      ret, prefix, reg_prefix, reg_names[regno]);
+	  gcc_assert (len >= 0 && (size_t) len < sizeof (name));
 	}
       else
-	sprintf (name, "__x86_%s_thunk%s", ret, prefix);
+	snprintf (name, sizeof (name), "__x86_%s_thunk%s", ret, prefix);
     }
   else
     {
@@ -6691,12 +6693,16 @@ static int pic_labels_used;
    the given register.  */
 
 static void
-get_pc_thunk_name (char name[32], unsigned int regno)
+get_pc_thunk_name (char (&name)[32], unsigned int regno)
 {
   gcc_assert (!TARGET_64BIT);
 
   if (USE_HIDDEN_LINKONCE)
-    sprintf (name, "__x86.get_pc_thunk.%s", reg_names[regno]);
+    {
+      int len = snprintf (name, sizeof (name), "__x86.get_pc_thunk.%s",
+			  reg_names[regno]);
+      gcc_assert (len >= 0 && (size_t) len < sizeof (name));
+    }
   else
     ASM_GENERATE_INTERNAL_LABEL (name, "LPR", regno);
 }
@@ -20839,11 +20845,22 @@ ix86_veclibabi_svml (combined_fn fn, tree type_out, tree type_in)
     strcpy (name, "vmldLn2");
   else if (n == 4)
     {
-      sprintf (name, "vmls%s", bname+10);
-      name[strlen (name)-1] = '4';
+      size_t len = strlen (bname + 10);
+      if (len == 0 || len >= sizeof (name) - 4)
+	return NULL_TREE;
+      memcpy (name, "vmls", 4);
+      memcpy (name + 4, bname + 10, len + 1);
+      name[4 + len - 1] = '4';
     }
   else
-    sprintf (name, "vmld%s2", bname+10);
+    {
+      size_t len = strlen (bname + 10);
+      if (len >= sizeof (name) - 5)
+	return NULL_TREE;
+      memcpy (name, "vmld", 4);
+      memcpy (name + 4, bname + 10, len);
+      memcpy (name + 4 + len, "2", sizeof ("2"));
+    }
 
   /* Convert to uppercase. */
   name[4] &= ~0x20;
@@ -20925,7 +20942,10 @@ ix86_veclibabi_acml (combined_fn fn, tree type_out, tree type_in)
   tree fndecl = mathfn_built_in (el_mode == DFmode
 				 ? double_type_node : float_type_node, fn);
   bname = IDENTIFIER_POINTER (DECL_NAME (fndecl));
-  sprintf (name + 7, "%s", bname+10);
+  size_t len = strlen (bname + 10);
+  if (len >= sizeof (name) - 7)
+    return NULL_TREE;
+  memcpy (name + 7, bname + 10, len + 1);
 
   arity = 0;
   for (args = DECL_ARGUMENTS (fndecl); args; args = TREE_CHAIN (args))
@@ -21076,7 +21096,10 @@ ix86_veclibabi_aocl (combined_fn fn, tree type_out, tree type_in)
   if (!fndecl)
     return NULL_TREE;
   bname = IDENTIFIER_POINTER (DECL_NAME (fndecl));
-  sprintf (name + name_len, "%s", bname + 10);
+  size_t len = strlen (bname + 10);
+  if (len >= sizeof (name) - name_len)
+    return NULL_TREE;
+  memcpy (name + name_len, bname + 10, len + 1);
 
   arity = 0;
   for (args = DECL_ARGUMENTS (fndecl); args; args = TREE_CHAIN (args))
@@ -21104,7 +21127,7 @@ tree
 ix86_veclibabi_hvml (combined_fn fn, tree type_out, tree type_in)
 {
   /* This accommodates the longest current HVML symbol.  The operation-name
-     append below asserts the bound for future additions.  */
+     append below checks the bound for future additions.  */
   char name[30] = "hvml_v";
   /* sizeof includes the trailing NUL, so the prefix length is 6.  */
   int name_len = sizeof ("hvml_v") - 1;
@@ -21264,16 +21287,18 @@ ix86_veclibabi_hvml (combined_fn fn, tree type_out, tree type_in)
   if (DECL_FUNCTION_CODE (fndecl) == BUILT_IN_LOGF
       || DECL_FUNCTION_CODE (fndecl) == BUILT_IN_LOG)
     {
-      gcc_checking_assert (name_len + sizeof ("ln") <= sizeof (name));
-      sprintf (name + name_len, "%s", "ln");
+      if (name_len + sizeof ("ln") > sizeof (name))
+	return NULL_TREE;
+      memcpy (name + name_len, "ln", sizeof ("ln"));
     }
   else
     {
       /* Append the operation name (steal it from the name of a builtin).  */
       const char *bname = IDENTIFIER_POINTER (DECL_NAME (fndecl)) + 10;
       size_t bname_len = strlen (bname);
-      gcc_checking_assert (name_len + bname_len < sizeof (name));
-      sprintf (name + name_len, "%s", bname);
+      if (bname_len == 0 || name_len + bname_len >= sizeof (name))
+	return NULL_TREE;
+      memcpy (name + name_len, bname, bname_len + 1);
 
       /* Single-precision scalar builtins end in 'f'; HVML symbols do not.  */
       if (el_mode == SFmode)
@@ -24595,7 +24620,7 @@ machopic_output_stub (FILE *file, const char *symb, const char *stub)
   symbol_name = XALLOCAVEC (char, length + 32);
   GEN_SYMBOL_NAME_FOR_SYMBOL (symbol_name, symb, length);
 
-  sprintf (lazy_ptr_name, "L%d$lz", label);
+  snprintf (lazy_ptr_name, sizeof (lazy_ptr_name), "L%d$lz", label);
 
   if (MACHOPIC_ATT_STUB)
     switch_to_section (darwin_sections[machopic_picsymbol_stub3_section]);
