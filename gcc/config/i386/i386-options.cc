@@ -515,7 +515,7 @@ ix86_target_string (HOST_WIDE_INT isa, HOST_WIDE_INT isa2,
   if (isa2 && add_nl_p)
     {
       opts[num++][0] = isa2_other;
-      sprintf (isa2_other, "(other isa2: %#" HOST_WIDE_INT_PRINT "x)", isa2);
+      snprintf (isa2_other, sizeof (isa2_other), "(other isa2: %#" HOST_WIDE_INT_PRINT "x)", isa2);
     }
 
   /* Pick out the options in isa options.  */
@@ -531,7 +531,7 @@ ix86_target_string (HOST_WIDE_INT isa, HOST_WIDE_INT isa2,
   if (isa && add_nl_p)
     {
       opts[num++][0] = isa_other;
-      sprintf (isa_other, "(other isa: %#" HOST_WIDE_INT_PRINT "x)", isa);
+      snprintf (isa_other, sizeof (isa_other), "(other isa: %#" HOST_WIDE_INT_PRINT "x)", isa);
     }
 
   /* Add flag options.  */
@@ -547,7 +547,7 @@ ix86_target_string (HOST_WIDE_INT isa, HOST_WIDE_INT isa2,
   if (flags && add_nl_p)
     {
       opts[num++][0] = flags_other;
-      sprintf (flags_other, "(other flags: %#x)", flags);
+      snprintf (flags_other, sizeof (flags_other), "(other flags: %#x)", flags);
     }
 
     /* Add additional flag options.  */
@@ -563,7 +563,7 @@ ix86_target_string (HOST_WIDE_INT isa, HOST_WIDE_INT isa2,
   if (flags2 && add_nl_p)
     {
       opts[num++][0] = flags2_other;
-      sprintf (flags2_other, "(other flags2: %#x)", flags2);
+      snprintf (flags2_other, sizeof (flags2_other), "(other flags2: %#x)", flags2);
     }
 
   /* Add -mfpmath= option.  */

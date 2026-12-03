@@ -2847,7 +2847,7 @@ pp_quoted_string (pretty_printer *pp, const char *str, size_t n /* = -1 */)
       /* Append the hexadecimal value of the character.  Allocate a buffer
 	 that's large enough for a 32-bit char plus the hex prefix.  */
       char buf [11];
-      int n = sprintf (buf, "\\x%02x", (unsigned char)*ps);
+      int n = snprintf (buf, sizeof (buf), "\\x%02x", (unsigned char)*ps);
       pp_maybe_wrap_text (pp, buf, buf + n);
       last = ps + 1;
     }
@@ -3027,7 +3027,7 @@ identifier_to_locale (const char *ident)
 	    *p++ = uid[i];
 	  else
 	    {
-	      sprintf (p, "\\%03o", uid[i]);
+	      snprintf (p, 5, "\\%03o", uid[i]);
 	      p += 4;
 	    }
 	}
@@ -3131,7 +3131,7 @@ identifier_to_locale (const char *ident)
 	  *p++ = uid[i];
 	else
 	  {
-	    sprintf (p, "\\U%08x", c);
+	    snprintf (p, 11, "\\U%08x", c);
 	    p += 10;
 	  }
 	i += utf8_len;

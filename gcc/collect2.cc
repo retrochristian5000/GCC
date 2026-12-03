@@ -2953,7 +2953,8 @@ resolve_lib_name (const char *name)
     if (libpaths[i]->max_len > l)
       l = libpaths[i]->max_len;
 
-  lib_buf = XNEWVEC (char, l + strlen (name) + 10);
+  size_t lib_buf_size = l + strlen (name) + 10;
+  lib_buf = XNEWVEC (char, lib_buf_size);
 
   for (i = 0; libpaths[i]; i++)
     {
@@ -2968,7 +2969,7 @@ resolve_lib_name (const char *name)
 	    p = "/";
 	  for (j = 0; j < 2; j++)
 	    {
-	      sprintf (lib_buf, "%s%slib%s.%s",
+	      snprintf (lib_buf, lib_buf_size, "%s%slib%s.%s",
 		       list->prefix, p, name,
 		       libexts[(j + aixrtl_flag) % 2]);
 	      if (debug) fprintf (stderr, "searching for: %s\n", lib_buf);

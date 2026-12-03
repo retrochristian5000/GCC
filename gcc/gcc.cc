@@ -2292,7 +2292,7 @@ static char *make_at_file (void)
   if (!(base && *base))
     base = "a";
 
-  sprintf (filename, ".args.%d", fileno++);
+  snprintf (filename, sizeof (filename), ".args.%d", fileno++);
   ext = filename;
 
   if (base == dumpdir && dumpdir_trailing_dash_added)
@@ -10594,8 +10594,9 @@ getenv_spec_function (int argc, const char **argv)
      any active spec character so don't need escaping.  */
   if (!value && spec_undefvar_allowed)
     {
-      result = XNEWVAR (char, strlen(varname) + 2);
-      sprintf (result, "/%s", varname);
+      size_t result_size = strlen (varname) + 2;
+      result = XNEWVAR (char, result_size);
+      snprintf (result, result_size, "/%s", varname);
       return result;
     }
 
@@ -11032,7 +11033,8 @@ compare_debug_dump_opt_spec_function (int arg,
     {
       unsigned HOST_WIDE_INT value = get_random_number ();
 
-      sprintf (random_seed, HOST_WIDE_INT_PRINT_HEX, value);
+      snprintf (random_seed, sizeof (random_seed), HOST_WIDE_INT_PRINT_HEX,
+		value);
     }
 
   if (*random_seed)

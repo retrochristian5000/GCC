@@ -627,16 +627,14 @@ machopic_indirection_name (rtx sym_ref, bool stub_p)
   /* We have mangled symbols with spaces and punctuation which typically
      need surrounding in quotes for the assembler to consume them.  */
   const char *quote = name_needs_quotes (name) ? "\"" : "";
-  char *buffer = XALLOCAVEC (char, 2  /* strlen ("&L") or ("&l") */
-			     + strlen (prefix)
-			     + strlen (name)
-			     + strlen (suffix)
-			     + 2 * strlen (quote)
-			     + 1 /* '\0' */);
+  size_t buffer_size = (2 /* strlen ("&L") or ("&l") */
+			+ strlen (prefix) + strlen (name) + strlen (suffix)
+			+ 2 * strlen (quote) + 1 /* '\0' */);
+  char *buffer = XALLOCAVEC (char, buffer_size);
 
   /* Construct the name of the non-lazy pointer or stub.  */
-  sprintf (buffer, "&%s%c%s%s%s%s", quote, L_or_l, prefix, name,
-	   suffix, quote);
+  snprintf (buffer, buffer_size, "&%s%c%s%s%s%s", quote, L_or_l,
+	    prefix, name, suffix, quote);
 
   if (!machopic_indirections)
     machopic_indirections = hash_table<indirection_hasher>::create_ggc (37);
@@ -1162,19 +1160,21 @@ machopic_output_stub_indirection (machopic_indirection **slot,
 	sym_name = IDENTIFIER_POINTER (id);
     }
 
-  char *sym = XALLOCAVEC (char, strlen (sym_name) + 2);
+  size_t sym_size = strlen (sym_name) + strlen (user_label_prefix) + 1;
+  char *sym = XALLOCAVEC (char, sym_size);
   if (sym_name[0] == '*' || sym_name[0] == '&')
     strcpy (sym, sym_name + 1);
   else if (sym_name[0] == '-' || sym_name[0] == '+')
     strcpy (sym, sym_name);
   else
-    sprintf (sym, "%s%s", user_label_prefix, sym_name);
+    snprintf (sym, sym_size, "%s%s", user_label_prefix, sym_name);
 
-  char *stub = XALLOCAVEC (char, strlen (ptr_name) + 2);
+  size_t stub_size = strlen (ptr_name) + strlen (user_label_prefix) + 1;
+  char *stub = XALLOCAVEC (char, stub_size);
   if (ptr_name[0] == '*' || ptr_name[0] == '&')
     strcpy (stub, ptr_name + 1);
   else
-    sprintf (stub, "%s%s", user_label_prefix, ptr_name);
+    snprintf (stub, stub_size, "%s%s", user_label_prefix, ptr_name);
 
   machopic_output_stub (out_file, sym, stub);
 

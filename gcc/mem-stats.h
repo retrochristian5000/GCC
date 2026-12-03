@@ -92,12 +92,12 @@ public:
   inline char *
   to_string ()
   {
-    unsigned l = strlen (get_trimmed_filename ()) + strlen (m_function)
+    size_t l = strlen (get_trimmed_filename ()) + strlen (m_function)
       + LOCATION_LINE_EXTRA_SPACE;
 
     char *s = XNEWVEC (char, l);
-    sprintf (s, "%s:%i (%s)", get_trimmed_filename (),
-	     m_line, m_function);
+    snprintf (s, l, "%s:%i (%s)", get_trimmed_filename (),
+	      m_line, m_function);
 
     s[MIN (LOCATION_LINE_WIDTH, l - 1)] = '\0';
 
