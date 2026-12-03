@@ -15485,14 +15485,36 @@ rs6000_assemble_integer (rtx x, unsigned int size, int aligned_p)
   return default_assemble_integer (x, size, aligned_p);
 }
 
+/* Format an assembly template and return its terminating null pointer.
+   Never emit a truncated instruction, even in a non-checking compiler.  */
+
+static char *rs6000_asm_printf (char *, char *, const char *, ...)
+  ATTRIBUTE_PRINTF (3, 4);
+
+static char *
+rs6000_asm_printf (char *buffer, char *end, const char *format, ...)
+{
+  if (buffer >= end)
+    internal_error ("PowerPC assembly template buffer exhausted");
+
+  size_t remaining = end - buffer;
+  va_list ap;
+  va_start (ap, format);
+  int len = vsnprintf (buffer, remaining, format, ap);
+  va_end (ap);
+
+  if (len < 0 || (size_t) len >= remaining)
+    internal_error ("PowerPC assembly template formatting overflow");
+
+  return buffer + len;
+}
+
 /* Return a template string for assembly to emit when making an
    external call.  FUNOP is the call mem argument operand number.  */
 
 static const char *
 rs6000_call_template_1 (rtx *operands, unsigned int funop, bool sibcall)
 {
-  /* -Wformat-overflow workaround, without which gcc thinks that %u
-      might produce 10 digits.  */
   gcc_assert (funop <= MAX_RECOG_OPERANDS);
 
   char arg[12];
@@ -15500,26 +15522,29 @@ rs6000_call_template_1 (rtx *operands, unsigned int funop, bool sibcall)
   if (GET_CODE (operands[funop + 1]) == UNSPEC)
     {
       if (XINT (operands[funop + 1], 1) == UNSPEC_TLSGD)
-	sprintf (arg, "(%%%u@tlsgd)", funop + 1);
+	rs6000_asm_printf (arg, arg + sizeof (arg), "(%%%u@tlsgd)", funop + 1);
       else if (XINT (operands[funop + 1], 1) == UNSPEC_TLSLD)
-	sprintf (arg, "(%%&@tlsld)");
+	rs6000_asm_printf (arg, arg + sizeof (arg), "(%%&@tlsld)");
     }
 
   /* The magic 32768 offset here corresponds to the offset of
      r30 in .got2, as given by LCTOC1.  See sysv4.h:toc_section.  */
   char z[11];
-  sprintf (z, "%%z%u%s", funop,
+  rs6000_asm_printf (z, z + sizeof (z), "%%z%u%s", funop,
 	   (DEFAULT_ABI == ABI_V4 && TARGET_SECURE_PLT && flag_pic == 2
 	    ? "+32768" : ""));
 
   static char str[32];  /* 1 spare */
   if (rs6000_pcrel_p ())
-    sprintf (str, "b%s %s@notoc%s", sibcall ? "" : "l", z, arg);
+    rs6000_asm_printf (str, str + sizeof (str),
+		       "b%s %s@notoc%s", sibcall ? "" : "l", z, arg);
   else if (DEFAULT_ABI == ABI_AIX || DEFAULT_ABI == ABI_ELFv2)
-    sprintf (str, "b%s %s%s%s", sibcall ? "" : "l", z, arg,
+    rs6000_asm_printf (str, str + sizeof (str),
+		       "b%s %s%s%s", sibcall ? "" : "l", z, arg,
 	     sibcall ? "" : "\n\tnop");
   else if (DEFAULT_ABI == ABI_V4)
-    sprintf (str, "b%s %s%s%s", sibcall ? "" : "l", z, arg,
+    rs6000_asm_printf (str, str + sizeof (str),
+		       "b%s %s%s%s", sibcall ? "" : "l", z, arg,
 	     flag_pic ? "@plt" : "");
 #if TARGET_MACHO
   /* If/when we remove the mlongcall opt, we can share the AIX/ELGv2 case. */
@@ -15539,13 +15564,15 @@ rs6000_call_template_1 (rtx *operands, unsigned int funop, bool sibcall)
 	     "L42" should be a 'branch island', that will do a far jump to
 	     'foo'.  Branch islands are generated in
 	     macho_branch_islands().  */
-	  sprintf (str, "jbsr %%z%u,%.10s", funop,
+	  rs6000_asm_printf (str, str + sizeof (str),
+			     "jbsr %%z%u,%.10s", funop,
 		   IDENTIFIER_POINTER (labelname));
 	}
       else
         /* Same as AIX or ELFv2, except to keep backwards compat, no nop
 	   after the call.  */
-	sprintf (str, "b%s %s%s", sibcall ? "" : "l", z, arg);
+	rs6000_asm_printf (str, str + sizeof (str),
+			   "b%s %s%s", sibcall ? "" : "l", z, arg);
     }
 #endif
   else
@@ -15571,10 +15598,6 @@ static const char *
 rs6000_indirect_call_template_1 (rtx *operands, unsigned int funop,
 				 bool sibcall)
 {
-  /* -Wformat-overflow workaround, without which gcc thinks that %u
-     might produce 10 digits.  Note that -Wformat-overflow will not
-     currently warn here for str[], so do not rely on a warning to
-     ensure str[] is correctly sized.  */
   gcc_assert (funop <= MAX_RECOG_OPERANDS);
 
   /* Currently, funop is either 0 or 1.  The maximum string is always
@@ -15624,10 +15647,11 @@ rs6000_indirect_call_template_1 (rtx *operands, unsigned int funop,
      .141  */
   static char str[160];  /* 8 spare */
   char *s = str;
+  char *const end = str + sizeof (str);
   const char *ptrload = TARGET_64BIT ? "d" : "wz";
 
   if (DEFAULT_ABI == ABI_AIX)
-    s += sprintf (s,
+    s = rs6000_asm_printf (s, end,
 		  "l%s 2,%%%u\n\t",
 		  ptrload, funop + 3);
 
@@ -15646,10 +15670,12 @@ rs6000_indirect_call_template_1 (rtx *operands, unsigned int funop,
       if (GET_CODE (operands[funop + 1]) == UNSPEC)
 	{
 	  if (XINT (operands[funop + 1], 1) == UNSPEC_TLSGD)
-	    sprintf (tls, ".reloc .,R_PPC%s_TLSGD,%%%u\n\t",
+	    rs6000_asm_printf (tls, tls + sizeof (tls),
+			       ".reloc .,R_PPC%s_TLSGD,%%%u\n\t",
 		     rel64, funop + 1);
 	  else if (XINT (operands[funop + 1], 1) == UNSPEC_TLSLD)
-	    sprintf (tls, ".reloc .,R_PPC%s_TLSLD,%%&\n\t",
+	    rs6000_asm_printf (tls, tls + sizeof (tls),
+			       ".reloc .,R_PPC%s_TLSLD,%%&\n\t",
 		     rel64);
 	}
 
@@ -15658,34 +15684,34 @@ rs6000_indirect_call_template_1 (rtx *operands, unsigned int funop,
 			    && flag_pic == 2 ? "+32768" : "");
       if (!speculate)
 	{
-	  s += sprintf (s,
+	  s = rs6000_asm_printf (s, end,
 			"%s.reloc .,R_PPC%s_PLTSEQ%s,%%z%u%s\n\t",
 			tls, rel64, notoc, funop, addend);
-	  s += sprintf (s, "crset 2\n\t");
+	  s = rs6000_asm_printf (s, end, "crset 2\n\t");
 	}
-      s += sprintf (s,
+      s = rs6000_asm_printf (s, end,
 		    "%s.reloc .,R_PPC%s_PLTCALL%s,%%z%u%s\n\t",
 		    tls, rel64, notoc, funop, addend);
     }
   else if (!speculate)
-    s += sprintf (s, "crset 2\n\t");
+    s = rs6000_asm_printf (s, end, "crset 2\n\t");
 
   if (rs6000_pcrel_p ())
     {
       if (speculate)
-	sprintf (s, "b%%T%ul", funop);
+	rs6000_asm_printf (s, end, "b%%T%ul", funop);
       else
-	sprintf (s, "beq%%T%ul-", funop);
+	rs6000_asm_printf (s, end, "beq%%T%ul-", funop);
     }
   else if (DEFAULT_ABI == ABI_AIX)
     {
       if (speculate)
-	sprintf (s,
+	rs6000_asm_printf (s, end,
 		 "b%%T%ul\n\t"
 		 "l%s 2,%%%u(1)",
 		 funop, ptrload, funop + 4);
       else
-	sprintf (s,
+	rs6000_asm_printf (s, end,
 		 "beq%%T%ul-\n\t"
 		 "l%s 2,%%%u(1)",
 		 funop, ptrload, funop + 4);
@@ -15693,12 +15719,12 @@ rs6000_indirect_call_template_1 (rtx *operands, unsigned int funop,
   else if (DEFAULT_ABI == ABI_ELFv2)
     {
       if (speculate)
-	sprintf (s,
+	rs6000_asm_printf (s, end,
 		 "b%%T%ul\n\t"
 		 "l%s 2,%%%u(1)",
 		 funop, ptrload, funop + 3);
       else
-	sprintf (s,
+	rs6000_asm_printf (s, end,
 		 "beq%%T%ul-\n\t"
 		 "l%s 2,%%%u(1)",
 		 funop, ptrload, funop + 3);
@@ -15706,11 +15732,11 @@ rs6000_indirect_call_template_1 (rtx *operands, unsigned int funop,
   else
     {
       if (speculate)
-	sprintf (s,
+	rs6000_asm_printf (s, end,
 		 "b%%T%u%s",
 		 funop, sibcall ? "" : "l");
       else
-	sprintf (s,
+	rs6000_asm_printf (s, end,
 		 "beq%%T%u%s-%s",
 		 funop, sibcall ? "" : "l", sibcall ? "\n\tb $" : "");
     }
@@ -15741,10 +15767,12 @@ rs6000_pltseq_template (rtx *operands, int which)
     {
       char off = which == RS6000_PLTSEQ_PLT_PCREL34 ? '8' : '4';
       if (XINT (operands[3], 1) == UNSPEC_TLSGD)
-	sprintf (tls, ".reloc .-%c,R_PPC%s_TLSGD,%%3\n\t",
+	rs6000_asm_printf (tls, tls + sizeof (tls),
+			   ".reloc .-%c,R_PPC%s_TLSGD,%%3\n\t",
 		 off, rel64);
       else if (XINT (operands[3], 1) == UNSPEC_TLSLD)
-	sprintf (tls, ".reloc .-%c,R_PPC%s_TLSLD,%%&\n\t",
+	rs6000_asm_printf (tls, tls + sizeof (tls),
+			   ".reloc .-%c,R_PPC%s_TLSLD,%%&\n\t",
 		 off, rel64);
     }
 
@@ -15756,7 +15784,7 @@ rs6000_pltseq_template (rtx *operands, int which)
   switch (which)
     {
     case RS6000_PLTSEQ_TOCSAVE:
-      sprintf (str,
+      rs6000_asm_printf (str, str + sizeof (str),
 	       "st%s\n\t"
 	       "%s.reloc .-4,R_PPC%s_PLTSEQ,%%z2",
 	       TARGET_64BIT ? "d 2,24(1)" : "w 2,12(1)",
@@ -15764,31 +15792,31 @@ rs6000_pltseq_template (rtx *operands, int which)
       break;
     case RS6000_PLTSEQ_PLT16_HA:
       if (DEFAULT_ABI == ABI_V4 && !flag_pic)
-	sprintf (str,
+	rs6000_asm_printf (str, str + sizeof (str),
 		 "lis %%0,0\n\t"
 		 "%s.reloc .-%c,R_PPC%s_PLT16_HA,%%z2",
 		 tls, off, rel64);
       else
-	sprintf (str,
+	rs6000_asm_printf (str, str + sizeof (str),
 		 "addis %%0,%%1,0\n\t"
 		 "%s.reloc .-%c,R_PPC%s_PLT16_HA,%%z2%s",
 		 tls, off, rel64, addend);
       break;
     case RS6000_PLTSEQ_PLT16_LO:
-      sprintf (str,
+      rs6000_asm_printf (str, str + sizeof (str),
 	       "l%s %%0,0(%%1)\n\t"
 	       "%s.reloc .-%c,R_PPC%s_PLT16_LO%s,%%z2%s",
 	       TARGET_64BIT ? "d" : "wz",
 	       tls, off, rel64, TARGET_64BIT ? "_DS" : "", addend);
       break;
     case RS6000_PLTSEQ_MTCTR:
-      sprintf (str,
+      rs6000_asm_printf (str, str + sizeof (str),
 	       "mtctr %%1\n\t"
 	       "%s.reloc .-4,R_PPC%s_PLTSEQ,%%z2%s",
 	       tls, rel64, addend);
       break;
     case RS6000_PLTSEQ_PLT_PCREL34:
-      sprintf (str,
+      rs6000_asm_printf (str, str + sizeof (str),
 	       "pl%s %%0,0(0),1\n\t"
 	       "%s.reloc .-8,R_PPC%s_PLT_PCREL34_NOTOC,%%z2",
 	       TARGET_64BIT ? "d" : "wz",
@@ -16551,6 +16579,7 @@ output_cbranch (rtx op, const char *label, int reversed, rtx_insn *insn)
   int need_longbranch = label != NULL && get_attr_length (insn) == 8;
   int really_reversed = reversed ^ need_longbranch;
   char *s = string;
+  char *const end = string + sizeof (string);
   const char *ccode;
   const char *pred;
   rtx note;
@@ -16623,24 +16652,24 @@ output_cbranch (rtx op, const char *label, int reversed, rtx_insn *insn)
     }
 
   if (label == NULL)
-    s += sprintf (s, "b%slr%s ", ccode, pred);
+    s = rs6000_asm_printf (s, end, "b%slr%s ", ccode, pred);
   else
-    s += sprintf (s, "b%s%s ", ccode, pred);
+    s = rs6000_asm_printf (s, end, "b%s%s ", ccode, pred);
 
   /* We need to escape any '%' characters in the reg_names string.
      Assume they'd only be the first character....  */
   if (reg_names[cc_regno + CR0_REGNO][0] == '%')
-    *s++ = '%';
-  s += sprintf (s, "%s", reg_names[cc_regno + CR0_REGNO]);
+    s = rs6000_asm_printf (s, end, "%%");
+  s = rs6000_asm_printf (s, end, "%s", reg_names[cc_regno + CR0_REGNO]);
 
   if (label != NULL)
     {
       /* If the branch distance was too far, we may have to use an
 	 unconditional branch to go the distance.  */
       if (need_longbranch)
-	s += sprintf (s, ",$+8\n\tb %s", label);
+	s = rs6000_asm_printf (s, end, ",$+8\n\tb %s", label);
       else
-	s += sprintf (s, ",%s", label);
+	s = rs6000_asm_printf (s, end, ",%s", label);
     }
 
   return string;
