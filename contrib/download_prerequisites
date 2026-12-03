@@ -37,7 +37,7 @@ base_url="${GCC_PREREQUISITES_BASE_URL:-https://gcc.gnu.org/pub/gcc/infrastructu
 base_url="${base_url%/}/"
 
 echo_archives() {
-    echo "${gettext}"
+    if "${with_gettext}"; then echo "${gettext}"; fi
     if "${only_gettext}"; then return; fi
     echo "${gmp}"
     echo "${mpfr}"
@@ -49,6 +49,7 @@ graphite=1
 verify=1
 force=0
 only_gettext=false
+with_gettext=true
 OS=$(uname)
 
 die() {
@@ -85,6 +86,7 @@ The following options are available:
  --sha512         use SHA512 checksum to verify package integrity (default)
  --md5            use MD5 checksum to verify package integrity
  --only-gettext   inhibit downloading any package but gettext
+ --no-gettext     skip gettext (for builds with NLS disabled)
  --help           show this text and exit
  --version        show version information and exit
 
@@ -173,6 +175,9 @@ do
             --only-gettext)
                 only_gettext=true
                 ;;
+            --no-gettext)
+                with_gettext=false
+                ;;
             -*)
                 die "unknown option: ${arg}"
                 ;;
@@ -199,6 +204,9 @@ do
 done
 [ "x${argnext}" = x ] || die "Missing argument for option --${argnext}"
 unset arg argnext
+if "${only_gettext}" && ! "${with_gettext}"; then
+    die "--only-gettext conflicts with --no-gettext"
+fi
 
 case $chksum_extension in
   sha512)

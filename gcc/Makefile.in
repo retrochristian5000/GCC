@@ -3816,7 +3816,15 @@ install-no-fixedincludes:
 
 # Remake the info files.
 
+# Firmware-only cross compilers do not require Info or man pages.
+# Keep ordinary GCC builds and explicit documentation targets unchanged.
+WHP_GCC_DOCS ?= yes
+ifeq ($(WHP_GCC_DOCS),yes)
 doc: $(BUILD_INFO) $(GENERATED_MANPAGES)
+GCC_INSTALL_DOCS = install-man install-info
+else
+doc:
+endif
 
 # If BUILD_INFO is set to no-info by configure, we still want to check
 # 'info' dependencies even the build rules are no-ops because
@@ -4146,7 +4154,7 @@ maintainer-clean:
 # Install the driver last so that the window when things are
 # broken is small.
 install: install-common $(INSTALL_HEADERS) \
-    install-cpp install-man install-info install-@POSUB@ \
+    install-cpp $(GCC_INSTALL_DOCS) install-@POSUB@ \
     install-driver install-lto-wrapper install-gcc-ar install-testsuite
 
 ifeq ($(enable_plugin),yes)
