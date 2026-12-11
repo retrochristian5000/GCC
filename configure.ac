@@ -1835,17 +1835,13 @@ if test "x$require_gmp" = xyes && test "x$have_gmp" = xno; then
 
   # Check for the MPC header version.
   if test "x$require_mpc" = xyes && test x"$have_gmp" = xyes ; then
-    # Check for the recommended and required versions of MPC.
+    # Match the minimum documented in gcc/doc/install.texi.
     AC_MSG_CHECKING([for the correct version of mpc.h])
     AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <mpc.h>]], [[
-    #if MPC_VERSION < MPC_VERSION_NUM(0,8,0)
+    #if MPC_VERSION < MPC_VERSION_NUM(1,0,1)
     choke me
     #endif
-    ]])], [AC_COMPILE_IFELSE([AC_LANG_PROGRAM([[#include <mpc.h>]], [[
-    #if MPC_VERSION < MPC_VERSION_NUM(0,8,1)
-    choke me
-    #endif
-    ]])], [AC_MSG_RESULT([yes])], [AC_MSG_RESULT([buggy but acceptable])])],
+    ]])], [AC_MSG_RESULT([yes])],
      [AC_MSG_RESULT([no]); have_gmp=no])
   fi
 
@@ -1892,7 +1888,7 @@ if test "x$require_gmp" = xyes && test "x$have_gmp" = xno; then
 # the HARD-minimums enforced above.
   if test x$have_gmp != xyes; then
     if test -d ${srcdir}/gcc ; then
-      AC_MSG_ERROR([Building GCC requires GMP 4.2+, MPFR 3.1.0+ and MPC 0.8.0+.
+      AC_MSG_ERROR([Building GCC requires GMP 4.2+, MPFR 3.1.0+ and MPC 1.0.1+.
 Try the --with-gmp, --with-mpfr and/or --with-mpc options to specify
 their locations.  Source code for these libraries can be found at
 their respective hosting sites as well as at

@@ -324,16 +324,12 @@ do_mpc_arg1 (real_value *result_real, real_value *result_imag,
 
   int prec = format->p;
   mpc_rnd_t crnd = format->round_towards_zero ? MPC_RNDZZ : MPC_RNDNN;
-  mpc_t m;
-
-  mpc_init2 (m, prec);
+  auto_mpc m (prec);
   mpfr_from_real (mpc_realref (m), arg_real, MPFR_RNDN);
   mpfr_from_real (mpc_imagref (m), arg_imag, MPFR_RNDN);
   mpfr_clear_flags ();
   bool inexact = func (m, m, crnd);
   bool ok = do_mpc_ckconv (result_real, result_imag, m, inexact, format);
-  mpc_clear (m);
-
   return ok;
 }
 
@@ -352,7 +348,9 @@ do_mpc_arg2 (real_value *result_real, real_value *result_imag,
 	     const real_value *arg1_real, const real_value *arg1_imag,
 	     const real_format *format)
 {
-  if (!real_isfinite (arg0_real)
+  /* MPC uses binary MPFR components, as in do_mpc_arg1.  */
+  if (format->b != 2
+      || !real_isfinite (arg0_real)
       || !real_isfinite (arg0_imag)
       || !real_isfinite (arg1_real)
       || !real_isfinite (arg1_imag))
@@ -360,10 +358,7 @@ do_mpc_arg2 (real_value *result_real, real_value *result_imag,
 
   int prec = format->p;
   mpc_rnd_t crnd = format->round_towards_zero ? MPC_RNDZZ : MPC_RNDNN;
-  mpc_t m0, m1;
-
-  mpc_init2 (m0, prec);
-  mpc_init2 (m1, prec);
+  auto_mpc m0 (prec), m1 (prec);
   mpfr_from_real (mpc_realref (m0), arg0_real, MPFR_RNDN);
   mpfr_from_real (mpc_imagref (m0), arg0_imag, MPFR_RNDN);
   mpfr_from_real (mpc_realref (m1), arg1_real, MPFR_RNDN);
@@ -371,9 +366,6 @@ do_mpc_arg2 (real_value *result_real, real_value *result_imag,
   mpfr_clear_flags ();
   bool inexact = func (m0, m0, m1, crnd);
   bool ok = do_mpc_ckconv (result_real, result_imag, m0, inexact, format);
-  mpc_clear (m0);
-  mpc_clear (m1);
-
   return ok;
 }
 

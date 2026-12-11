@@ -48,6 +48,23 @@ private:
   mpfr_t m_mpfr;
 };
 
+/* Own a complex temporary at the requested component precision.  */
+class auto_mpc
+{
+public:
+  explicit auto_mpc (mpfr_prec_t prec) { mpc_init2 (m_mpc, prec); }
+  ~auto_mpc () { mpc_clear (m_mpc); }
+
+  operator mpc_t& () { return m_mpc; }
+  mpc_ptr operator-> () { return m_mpc; }
+
+  auto_mpc (const auto_mpc &) = delete;
+  auto_mpc &operator= (const auto_mpc &) = delete;
+
+private:
+  mpc_t m_mpc;
+};
+
 /* Convert between MPFR and REAL_VALUE_TYPE.  The caller is
    responsible for initializing and clearing the MPFR parameter.  */
 

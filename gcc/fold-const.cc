@@ -18064,6 +18064,41 @@ test_mpfr_real_conversion ()
     }
 }
 
+/* Check exact complex operations and signed-zero branch cuts.  */
+
+static void
+test_mpc_conversion ()
+{
+  const mpfr_prec_t precisions[] = { 24, 53, 64, 113, SIGNIFICAND_BITS };
+  const mpc_rnd_t rounds[] = { MPC_RNDNN, MPC_RNDZZ };
+  for (mpfr_prec_t prec : precisions)
+    for (mpc_rnd_t rnd : rounds)
+      {
+	auto_mpc a (prec), b (prec);
+	ASSERT_EQ (prec, mpfr_get_prec (mpc_realref (a)));
+	ASSERT_EQ (prec, mpfr_get_prec (mpc_imagref (a)));
+
+	mpc_set_ui_ui (a, 1, 1, rnd);
+	mpc_set_ui (b, 2, rnd);
+	ASSERT_EQ (0, mpc_pow (a, a, b, rnd));
+	ASSERT_TRUE (mpfr_zero_p (mpc_realref (a)));
+	ASSERT_EQ (0, mpfr_cmp_ui (mpc_imagref (a), 2));
+
+	for (int sign = -1; sign <= 1; sign += 2)
+	  {
+	    mpfr_set_si (mpc_realref (a), -4, MPFR_RNDN);
+	    mpfr_set_zero (mpc_imagref (a), sign);
+	    ASSERT_EQ (0, mpc_sqrt (a, a, rnd));
+	    REAL_VALUE_TYPE real, imag;
+	    real_from_mpfr (&real, mpc_realref (a), NULL_TREE, MPFR_RNDN);
+	    real_from_mpfr (&imag, mpc_imagref (a), NULL_TREE, MPFR_RNDN);
+	    ASSERT_TRUE (real_iszero (&real));
+	    ASSERT_EQ (0, mpfr_cmp_si (mpc_imagref (a), 2 * sign));
+	    ASSERT_EQ (sign < 0, real_isneg (&imag));
+	  }
+      }
+}
+
 /* Run all of the selftests within this file.  */
 
 void
@@ -18071,6 +18106,7 @@ fold_const_cc_tests ()
 {
   test_arithmetic_folding ();
   test_mpfr_real_conversion ();
+  test_mpc_conversion ();
   test_vector_folding ();
   test_vec_duplicate_folding ();
   test_vec_unpack_folding ();
