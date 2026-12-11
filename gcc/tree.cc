@@ -17024,12 +17024,80 @@ test_escaped_strings (void)
   pp_line_cutoff (pp) = saved_cutoff;
 }
 
+/* Check GMP wrapping and clamping at precisions on either side of a
+   host word boundary, including a precision requiring heap storage.  */
+
+static void
+test_mpz_to_wide_int ()
+{
+  const unsigned int precisions[] = { 1, 31, 32, 33, 63, 64, 65,
+				      127, 128, 129, 1025 };
+  auto_mpz x, saved, expected, actual;
+  for (unsigned int prec : precisions)
+    for (unsigned int unsignedp = 0; unsignedp < 2; ++unsignedp)
+      {
+	/* Only integer bounds and precision are needed by from_mpz.  */
+	tree type = make_node (INTEGER_TYPE);
+	TYPE_PRECISION (type) = prec;
+	TYPE_UNSIGNED (type) = unsignedp;
+	const unsigned int bits[] = { 0, prec - 1, prec, prec + 1,
+				      prec + 1024, prec + 1000000 };
+	for (unsigned int bit : bits)
+	  for (int delta = -1; delta <= 1; ++delta)
+	    for (int sign = -1; sign <= 1; sign += 2)
+	      {
+		mpz_set_ui (x, 0);
+		mpz_setbit (x, bit);
+		if (delta < 0)
+		  mpz_sub_ui (x, x, 1);
+		else if (delta > 0)
+		  mpz_add_ui (x, x, 1);
+		if (sign < 0)
+		  mpz_neg (x, x);
+		mpz_set (saved, x);
+		mpz_fdiv_r_2exp (expected, x, prec);
+		wide_int value = wi::from_mpz (type, x, true);
+		wi::to_mpz (value, actual, UNSIGNED);
+		ASSERT_EQ (0, mpz_cmp (expected, actual));
+		ASSERT_EQ (0, mpz_cmp (saved, x));
+	      }
+
+	/* The non-wrapping path must still clamp X in place.  */
+	for (int sign = -1; sign <= 1; sign += 2)
+	  {
+	    mpz_set_ui (x, 0);
+	    mpz_setbit (x, prec + 1);
+	    if (sign < 0)
+	      mpz_neg (x, x);
+	    if (sign < 0 && unsignedp)
+	      mpz_set_ui (expected, 0);
+	    else if (sign < 0)
+	      {
+		mpz_set_ui (expected, 0);
+		mpz_setbit (expected, prec - 1);
+		mpz_neg (expected, expected);
+	      }
+	    else
+	      {
+		mpz_set_ui (expected, 0);
+		mpz_setbit (expected, prec - !unsignedp);
+		mpz_sub_ui (expected, expected, 1);
+	      }
+	    wide_int value = wi::from_mpz (type, x, false);
+	    wi::to_mpz (value, actual, unsignedp ? UNSIGNED : SIGNED);
+	    ASSERT_EQ (0, mpz_cmp (expected, actual));
+	    ASSERT_EQ (0, mpz_cmp (expected, x));
+	  }
+      }
+}
+
 /* Run all of the selftests within this file.  */
 
 void
 tree_cc_tests ()
 {
   test_integer_constants ();
+  test_mpz_to_wide_int ();
   test_identifiers ();
   test_labels ();
   test_vector_cst_patterns ();

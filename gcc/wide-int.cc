@@ -247,53 +247,40 @@ wi::to_mpz (const wide_int_ref &x, mpz_t result, signop sgn)
 wide_int
 wi::from_mpz (const_tree type, mpz_t x, bool wrap)
 {
-  size_t count, numb;
+  size_t count;
   unsigned int prec = TYPE_PRECISION (type);
   wide_int res = wide_int::create (prec);
 
   if (!wrap)
     {
-      mpz_t min, max;
-
-      mpz_init (min);
-      mpz_init (max);
+      auto_mpz min, max;
       get_type_static_bounds (type, min, max);
 
       if (mpz_cmp (x, min) < 0)
 	mpz_set (x, min);
       else if (mpz_cmp (x, max) > 0)
 	mpz_set (x, max);
-
-      mpz_clear (min);
-      mpz_clear (max);
     }
 
-  /* Determine the number of unsigned HOST_WIDE_INTs that are required
-     for representing the absolute value.  The code to calculate count is
-     extracted from the GMP manual, section "Integer Import and Export":
-     http://gmplib.org/manual/Integer-Import-and-Export.html  */
-  numb = CHAR_BIT * sizeof (HOST_WIDE_INT);
-  count = CEIL (mpz_sizeinbase (x, 2), numb);
   HOST_WIDE_INT *val = res.write_val (0);
-  /* Read the absolute value.
+  /* mpz_export ignores the sign.  Reduce an oversized magnitude before
+     exporting, so the output fits in RES and GMP need not allocate an
+     array for words that would be discarded.  The truncated remainder
+     has the sign of X; keep X unchanged on the wrapping path.  */
+  if (mpz_sizeinbase (x, 2) > prec)
+    {
+      auto_mpz reduced;
+      mpz_tdiv_r_2exp (reduced, x, prec);
+      mpz_export (val, &count, -1, sizeof (HOST_WIDE_INT), 0, 0, reduced);
+    }
+  else
+    mpz_export (val, &count, -1, sizeof (HOST_WIDE_INT), 0, 0, x);
 
-     Write directly to the wide_int storage if possible, otherwise leave
-     GMP to allocate the memory for us.  It might be slightly more efficient
-     to use mpz_tdiv_r_2exp for the latter case, but the situation is
-     pathological and it seems safer to operate on the original mpz value
-     in all cases.  */
-  void *valres = mpz_export (count <= WIDE_INT_MAX_INL_ELTS ? val : 0,
-			     &count, -1, sizeof (HOST_WIDE_INT), 0, 0, x);
-  if (count < 1)
+  gcc_checking_assert (count <= BLOCKS_NEEDED (prec));
+  if (count == 0)
     {
       val[0] = 0;
       count = 1;
-    }
-  count = MIN (count, BLOCKS_NEEDED (prec));
-  if (valres != val)
-    {
-      memcpy (val, valres, count * sizeof (HOST_WIDE_INT));
-      free (valres);
     }
   /* Zero-extend the absolute value to PREC bits.  */
   if (count < BLOCKS_NEEDED (prec) && val[count - 1] < 0)
