@@ -253,58 +253,87 @@ if [ -z "$(echo_archives)" ]; then
     exit 0
 fi
 
-if command -v wget > /dev/null ; then
-  fetch='wget'
-elif command -v curl > /dev/null ; then
-  fetch='curl -LO'
-else
-  die "Install wget or curl"
+# Only require a downloader on a cache miss. Keep partial downloads and
+# extraction output outside the names consumed by subsequent builds.
+workdir=
+cleanup_workdir() {
+    if [ -n "${workdir}" ]; then
+        rm -rf "${workdir}"
+    fi
+}
+trap cleanup_workdir 0
+trap 'exit 1' HUP INT TERM
+
+verify_archive() {
+    [ "${verify}" -gt 0 ] || return 0
+    checksum_line=$(awk -v name="$1" '
+        $2 == name { line=$0; count++ }
+        END { if (count != 1) exit 1; print line }
+    ' "${chksumfile}") || die "Missing or ambiguous checksum for $1"
+    ( cd "$2" && printf '%s\n' "${checksum_line}" | ${chksum} ) \
+        || die "Cannot verify integrity of possibly corrupted file $1"
+}
+
+if [ "${verify}" -gt 0 ]; then
+    chksumfile="contrib/prerequisites.${chksum_extension}"
+    [ -r "${chksumfile}" ] || die "No checksums available"
 fi
 
 for ar in $(echo_archives)
 do
-    if [ ${force} -gt 0 ]; then rm -f "${directory}/${ar}"; fi
-    [ -e "${directory}/${ar}" ]                                               \
-        || ( cd "${directory}" && ${fetch} --no-verbose "${base_url}${ar}" )  \
-        || die "Cannot download ${ar} from ${base_url}"
+    if [ "${force}" -gt 0 ] || [ ! -f "${directory}/${ar}" ]; then
+        workdir=$(mktemp -d "${directory}/.gcc-prereq.XXXXXX") \
+            || die "Cannot create prerequisite staging directory"
+        if command -v wget > /dev/null; then
+            wget --no-verbose -O "${workdir}/${ar}" "${base_url}${ar}" \
+                || die "Cannot download ${ar} from ${base_url}"
+        elif command -v curl > /dev/null; then
+            curl --fail --location --silent --show-error \
+                -o "${workdir}/${ar}" "${base_url}${ar}" \
+                || die "Cannot download ${ar} from ${base_url}"
+        else
+            die "Install wget or curl to download missing archive ${ar}"
+        fi
+        verify_archive "${ar}" "${workdir}"
+        mv -f "${workdir}/${ar}" "${directory}/${ar}" \
+            || die "Cannot publish archive ${ar}"
+        cleanup_workdir
+        workdir=
+    else
+        verify_archive "${ar}" "${directory}"
+    fi
 done
-unset ar
-
-if [ ${verify} -gt 0 ]
-then
-    chksumfile="contrib/prerequisites.${chksum_extension}"
-    [ -r "${chksumfile}" ] || die "No checksums available"
-    for ar in $(echo_archives)
-    do
-        grep "${ar}" "${chksumfile}"                                          \
-            | ( cd "${directory}" && ${chksum} )                              \
-            || die "Cannot verify integrity of possibly corrupted file ${ar}"
-    done
-    unset chksumfile
-fi
 unset ar
 
 for ar in $(echo_archives)
 do
     package="${ar%.tar*}"
-    if [ ${force} -gt 0 ]; then rm -rf "${directory}/${package}"; fi
+    if [ "${force}" -eq 0 ] && [ -e "${directory}/${package}" ]; then
+        [ -f "${directory}/${package}/configure" ] \
+            || die "Incomplete prerequisite ${package}; retry with --force"
+        continue
+    fi
+    workdir=$(mktemp -d "${directory}/.gcc-prereq.XXXXXX") \
+        || die "Cannot create prerequisite staging directory"
     case $ar in
-    *.gz)
-	uncompress='gzip -d'
-	;;
-    *.bz2)
-	uncompress='bzip2 -d'
-	;;
-    *)
-	uncompress='cat'
-	;;
+    *.gz) uncompress='gzip -d' ;;
+    *.bz2) uncompress='bzip2 -d' ;;
+    *) uncompress='cat' ;;
     esac
-    [ -e "${directory}/${package}" ]                                          \
-        || ( cd "${directory}" && $uncompress <"${ar}" | tar -xf - )          \
+    # Check decompressor and tar separately; POSIX sh has no pipefail.
+    ${uncompress} <"${directory}/${ar}" >"${workdir}/archive.tar" \
+        || die "Cannot decompress package from ${ar}"
+    ( cd "${workdir}" && tar -xf archive.tar ) \
         || die "Cannot extract package from ${ar}"
-    unset package
+    [ -f "${workdir}/${package}/configure" ] \
+        || die "Missing configure in extracted package ${package}"
+    if [ "${force}" -gt 0 ]; then rm -rf "${directory}/${package}" || exit 1; fi
+    mv "${workdir}/${package}" "${directory}/${package}" \
+        || die "Cannot publish prerequisite ${package}"
+    cleanup_workdir
+    workdir=
 done
-unset ar
+unset ar package
 
 for ar in $(echo_archives)
 do
