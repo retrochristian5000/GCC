@@ -92,6 +92,38 @@ c_fold_array_ref (tree type, tree ary, tree index)
   return native_interpret_expr (type, ptr, elem_nchars);
 }
 
+/* Fold an implicitly zero-initialized integral member of a constant
+   record.  Leave explicitly initialized members to the normal folder.  */
+
+static tree
+c_fold_missing_component (tree ref, tree ctor, tree field)
+{
+  tree type = TREE_TYPE (ref);
+  if (TREE_CODE (ctor) != CONSTRUCTOR
+      || TREE_CODE (TREE_TYPE (ctor)) != RECORD_TYPE
+      || !TREE_CONSTANT (ctor)
+      || TREE_SIDE_EFFECTS (ctor)
+      || CONSTRUCTOR_NO_CLEARING (ctor)
+      || TREE_SIDE_EFFECTS (ref)
+      || TREE_THIS_VOLATILE (ref)
+      || TYPE_VOLATILE (type)
+      || !INTEGRAL_TYPE_P (type)
+      || TREE_CODE (field) != FIELD_DECL
+      || TYPE_MAIN_VARIANT (DECL_CONTEXT (field))
+         != TYPE_MAIN_VARIANT (TREE_TYPE (ctor))
+      || type_contains_placeholder_p (TREE_TYPE (ctor)))
+    return NULL_TREE;
+
+  for (unsigned int ix = 0; ix < CONSTRUCTOR_NELTS (ctor); ++ix)
+    {
+      tree member = CONSTRUCTOR_ELT (ctor, ix)->index;
+      if (!member || TREE_CODE (member) != FIELD_DECL || member == field)
+	return NULL_TREE;
+    }
+
+  return build_zero_cst (type);
+}
+
 /* Fully fold EXPR, an expression that was not folded (beyond integer
    constant expressions and null pointer constants) when being built
    up.  If IN_INIT, this is in a static initializer and certain
@@ -265,6 +297,15 @@ c_fully_fold_internal (tree expr, bool in_init, bool *maybe_const_operands,
       op0 = c_fully_fold_internal (op0, in_init, maybe_const_operands,
 				   maybe_const_itself, for_int_const, lval);
       STRIP_TYPE_NOPS (op0);
+      if (in_init && !lval && !for_int_const)
+	{
+	  tree zero = c_fold_missing_component (expr, op0, op1);
+	  if (zero)
+	    {
+	      ret = zero;
+	      goto out;
+	    }
+	}
       if (op0 != orig_op0)
 	ret = build3 (COMPONENT_REF, TREE_TYPE (expr), op0, op1, op2);
       if (ret != expr)
