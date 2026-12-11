@@ -37,4 +37,23 @@ if run; then
     exit 1
 fi
 test ! -e cache/gettext-1.0.tar.gz
+# A separately supplied MPC must not require or create an MPC archive.
+for package in gmp-6.3.0 mpfr-4.2.2; do
+    mkdir -p "cache/$package"
+    touch "cache/$package/configure" "cache/$package.tar.bz2"
+done
+mkdir -p fork-mpc
+touch fork-mpc/configure
+ln -s fork-mpc mpc
+PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
+    --no-gettext --no-isl --no-mpc --no-verify --directory=cache
+test -f gmp/configure
+test -f mpfr/configure
+test -f mpc/configure
+test ! -e cache/mpc-1.3.1.tar.gz
+if PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
+    --no-gettext --no-isl --no-verify --directory=cache; then
+    echo "Missing MPC archive was accepted without --no-mpc" >&2
+    exit 1
+fi
 printf '%s\n' 'Offline prerequisite regression passed'

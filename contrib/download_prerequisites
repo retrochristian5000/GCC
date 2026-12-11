@@ -42,7 +42,7 @@ echo_archives() {
     if "${with_math}"; then
         echo "${gmp}"
         echo "${mpfr}"
-        echo "${mpc}"
+        if "${with_mpc}"; then echo "${mpc}"; fi
     fi
     if [ ${graphite} -gt 0 ]; then echo "${isl}"; fi
 }
@@ -53,6 +53,7 @@ force=0
 only_gettext=false
 with_gettext=true
 with_math=true
+with_mpc=true
 OS=$(uname)
 
 die() {
@@ -84,7 +85,9 @@ The following options are available:
  --only-gettext   inhibit downloading any package but gettext
  --no-gettext     skip gettext (for builds with NLS disabled)
  --no-math        skip GMP, MPFR and MPC (use installed host libraries)
- --math           download GMP, MPFR and MPC (default)
+ --math           enable math prerequisite downloads (default)
+ --no-mpc         skip MPC only (use separately supplied MPC sources)
+ --mpc            include MPC when math downloads are enabled (default)
  --help           show this text and exit
  --version        show version information and exit
 
@@ -181,6 +184,12 @@ do
                 ;;
             --math)
                 with_math=true
+                ;;
+            --no-mpc)
+                with_mpc=false
+                ;;
+            --mpc)
+                with_mpc=true
                 ;;
             -*)
                 die "unknown option: ${arg}"
