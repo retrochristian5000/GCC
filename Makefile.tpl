@@ -151,8 +151,10 @@ BASE_EXPORTS = \
 
 # This is the list of variables to export in the environment when
 # configuring subdirectories for the build system.
+# Let LT_INIT derive its C compiler and flags from this build stage.
 BUILD_EXPORTS = \
 	$(BASE_EXPORTS) \
+	unset LTCC LTCFLAGS; \
 	AR="$(AR_FOR_BUILD)"; export AR; \
 	AS="$(AS_FOR_BUILD)"; export AS; \
 	CC="$(CC_FOR_BUILD)"; export CC; \
@@ -277,8 +279,10 @@ POSTSTAGE1_CXX_EXPORT = \
 @endif target-libstdc++-v3-bootstrap
 
 # Similar, for later GCC stages.
+# Later stages must probe the new compiler rather than a stage1 LTCC.
 POSTSTAGE1_HOST_EXPORTS = \
 	$(HOST_EXPORTS) \
+	unset LTCC LTCFLAGS; \
 	CC="$(STAGE_CC_WRAPPER) $$r/$(HOST_SUBDIR)/prev-gcc/xgcc$(exeext) \
 	  -B$$r/$(HOST_SUBDIR)/prev-gcc/ -B$(build_tooldir)/bin/ \
 	  $(XGCC_FLAGS_FOR_TARGET) $$TFLAGS"; export CC; \
@@ -313,8 +317,10 @@ TARGET_SUBDIR = @target_subdir@
 TARGET_CONFIGARGS = @target_configargs@ --with-target-subdir="$(TARGET_SUBDIR)"
 # This is the list of variables to export in the environment when
 # configuring subdirectories for the target system.
+# Do not carry the host Libtool compiler or ABI flags into target probes.
 BASE_TARGET_EXPORTS = \
 	$(BASE_EXPORTS) \
+	unset LTCC LTCFLAGS; \
 	AR="$(AR_FOR_TARGET)"; export AR; \
 	AS="$(COMPILER_AS_FOR_TARGET)"; export AS; \
 	CC="$(CC_FOR_TARGET) $(XGCC_FLAGS_FOR_TARGET) $$TFLAGS"; export CC; \
