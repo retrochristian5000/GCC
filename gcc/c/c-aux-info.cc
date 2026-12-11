@@ -308,7 +308,7 @@ gen_type (const char *ret_val, tree t, formals_style style)
 	  else
 	    {
 	      char buff[23];
-	      sprintf (buff, "[" HOST_WIDE_INT_PRINT_DEC"]",
+	      snprintf (buff, sizeof (buff), "[" HOST_WIDE_INT_PRINT_DEC "]",
 		       int_size_in_bytes (t)
 		       / int_size_in_bytes (TREE_TYPE (t)));
 	      ret_val = gen_type (concat (ret_val, buff, NULL),
@@ -411,8 +411,8 @@ gen_type (const char *ret_val, tree t, formals_style style)
 
 	case BITINT_TYPE:
 	  {
-	    char buf[sizeof ("2147483647")];
-	    sprintf (buf, "%d", TYPE_PRECISION (t));
+	    char buf[HOST_BITS_PER_INT / 3 + 3];
+	    snprintf (buf, sizeof (buf), "%u", (unsigned) TYPE_PRECISION (t));
 	    if (TYPE_UNSIGNED (t))
 	      data_type = concat ("unsigned _BitInt(", buf, ")", NULL);
 	    else

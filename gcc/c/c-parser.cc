@@ -165,12 +165,12 @@ c_parse_init (void)
     {
       /* We always create the symbols but they aren't always supported.  */
       char name[50];
-      sprintf (name, "__int%d", int_n_data[i].bitsize);
+      snprintf (name, sizeof (name), "__int%d", int_n_data[i].bitsize);
       id = get_identifier (name);
       C_SET_RID_CODE (id, RID_FIRST_INT_N + i);
       C_IS_RESERVED_WORD (id) = 1;
 
-      sprintf (name, "__int%d__", int_n_data[i].bitsize);
+      snprintf (name, sizeof (name), "__int%d__", int_n_data[i].bitsize);
       id = get_identifier (name);
       C_SET_RID_CODE (id, RID_FIRST_INT_N + i);
       C_IS_RESERVED_WORD (id) = 1;
@@ -8074,10 +8074,12 @@ mangle_metadirective_region_label (c_parser *parser, tree name)
   if (parser->omp_metadirective_state->body_labels->contains (name))
     {
       const char *old_name = IDENTIFIER_POINTER (name);
-      char *new_name = (char *) XALLOCAVEC (char, strlen (old_name) + 32);
-      sprintf (new_name, "%s_MDR%u", old_name,
-	       parser->omp_metadirective_state->region_num);
-      return get_identifier (new_name);
+      char suffix[HOST_BITS_PER_INT / 3 + sizeof ("_MDR") + 2];
+      snprintf (suffix, sizeof (suffix), "_MDR%u",
+		parser->omp_metadirective_state->region_num);
+      std::string new_name (old_name);
+      new_name += suffix;
+      return get_identifier (new_name.c_str ());
     }
   return name;
 }
@@ -23301,15 +23303,15 @@ c_parser_oacc_host_data (location_t loc, c_parser *parser, bool *if_p)
 	| (OMP_CLAUSE_MASK_1 << PRAGMA_OACC_CLAUSE_SEQ)			\
 	| (OMP_CLAUSE_MASK_1 << PRAGMA_OACC_CLAUSE_TILE) )
 static tree
-c_parser_oacc_loop (location_t loc, c_parser *parser, char *p_name,
+c_parser_oacc_loop (location_t loc, c_parser *parser, std::string &p_name,
 		    omp_clause_mask mask, tree *cclauses, bool *if_p)
 {
   bool is_parallel = ((mask >> PRAGMA_OACC_CLAUSE_REDUCTION) & 1) == 1;
 
-  strcat (p_name, " loop");
+  p_name += " loop";
   mask |= OACC_LOOP_CLAUSE_MASK;
 
-  tree clauses = c_parser_oacc_all_clauses (parser, mask, p_name,
+  tree clauses = c_parser_oacc_all_clauses (parser, mask, p_name.c_str (),
 					    /*finish_p=*/cclauses == NULL,
 					    /*target=*/is_parallel);
   if (cclauses)
@@ -23406,24 +23408,24 @@ c_parser_oacc_loop (location_t loc, c_parser *parser, char *p_name,
 
 static tree
 c_parser_oacc_compute (location_t loc, c_parser *parser,
-		       enum pragma_kind p_kind, char *p_name, bool *if_p)
+		       enum pragma_kind p_kind, std::string &p_name, bool *if_p)
 {
   omp_clause_mask mask;
   enum tree_code code;
   switch (p_kind)
     {
     case PRAGMA_OACC_KERNELS:
-      strcat (p_name, " kernels");
+      p_name += " kernels";
       mask = OACC_KERNELS_CLAUSE_MASK;
       code = OACC_KERNELS;
       break;
     case PRAGMA_OACC_PARALLEL:
-      strcat (p_name, " parallel");
+      p_name += " parallel";
       mask = OACC_PARALLEL_CLAUSE_MASK;
       code = OACC_PARALLEL;
       break;
     case PRAGMA_OACC_SERIAL:
-      strcat (p_name, " serial");
+      p_name += " serial";
       mask = OACC_SERIAL_CLAUSE_MASK;
       code = OACC_SERIAL;
       break;
@@ -23444,7 +23446,7 @@ c_parser_oacc_compute (location_t loc, c_parser *parser,
 	}
     }
 
-  tree clauses = c_parser_oacc_all_clauses (parser, mask, p_name,
+  tree clauses = c_parser_oacc_all_clauses (parser, mask, p_name.c_str (),
 					    /*finish_p=*/true,
 					    /*target=*/true);
 
@@ -23687,15 +23689,15 @@ c_parser_oacc_update (c_parser *parser)
 	| (OMP_CLAUSE_MASK_1 << PRAGMA_OACC_CLAUSE_IF) )
 
 static tree
-c_parser_oacc_wait (location_t loc, c_parser *parser, char *p_name)
+c_parser_oacc_wait (location_t loc, c_parser *parser, std::string &p_name)
 {
   tree clauses, list = NULL_TREE, stmt = NULL_TREE;
 
   if (c_parser_peek_token (parser)->type == CPP_OPEN_PAREN)
     list = c_parser_oacc_wait_list (parser, loc, list);
 
-  strcpy (p_name, " wait");
-  clauses = c_parser_oacc_all_clauses (parser, OACC_WAIT_CLAUSE_MASK, p_name);
+  p_name = " wait";
+  clauses = c_parser_oacc_all_clauses (parser, OACC_WAIT_CLAUSE_MASK, p_name.c_str ());
   stmt = c_finish_oacc_wait (loc, list, clauses);
   add_stmt (stmt);
 
@@ -25973,15 +25975,15 @@ omp_split_clauses (location_t loc, enum tree_code code,
 
 static tree
 c_parser_omp_loop (location_t loc, c_parser *parser,
-		   char *p_name, omp_clause_mask mask, tree *cclauses,
+		   std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		   bool *if_p)
 {
   tree block, clauses, ret;
 
-  strcat (p_name, " loop");
+  p_name += " loop";
   mask |= OMP_LOOP_CLAUSE_MASK;
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_LOOP, mask, clauses, cclauses);
@@ -26018,15 +26020,15 @@ c_parser_omp_loop (location_t loc, c_parser *parser,
 
 static tree
 c_parser_omp_simd (location_t loc, c_parser *parser,
-		   char *p_name, omp_clause_mask mask, tree *cclauses,
+		   std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		   bool *if_p)
 {
   tree block, clauses, ret;
 
-  strcat (p_name, " simd");
+  p_name += " simd";
   mask |= OMP_SIMD_CLAUSE_MASK;
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_SIMD, mask, clauses, cclauses);
@@ -26067,12 +26069,12 @@ c_parser_omp_simd (location_t loc, c_parser *parser,
 
 static tree
 c_parser_omp_for (location_t loc, c_parser *parser,
-		  char *p_name, omp_clause_mask mask, tree *cclauses,
+		  std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		  bool *if_p)
 {
   tree block, clauses, ret;
 
-  strcat (p_name, " for");
+  p_name += " for";
   mask |= OMP_FOR_CLAUSE_MASK;
   /* parallel for{, simd} disallows nowait clause, but for
      target {teams distribute ,}parallel for{, simd} it should be accepted.  */
@@ -26120,7 +26122,7 @@ c_parser_omp_for (location_t loc, c_parser *parser,
   if ((mask & (OMP_CLAUSE_MASK_1 << PRAGMA_OMP_CLAUSE_DIST_SCHEDULE)) != 0)
     mask &= ~(OMP_CLAUSE_MASK_1 << PRAGMA_OMP_CLAUSE_LINEAR);
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_FOR, mask, clauses, cclauses);
@@ -26135,7 +26137,7 @@ c_parser_omp_for (location_t loc, c_parser *parser,
   return ret;
 }
 
-static tree c_parser_omp_taskloop (location_t, c_parser *, char *,
+static tree c_parser_omp_taskloop (location_t, c_parser *, std::string &,
 				   omp_clause_mask, tree *, bool *);
 
 /* OpenMP 2.5:
@@ -26147,7 +26149,7 @@ static tree c_parser_omp_taskloop (location_t, c_parser *, char *,
 
 static tree
 c_parser_omp_master (location_t loc, c_parser *parser,
-		     char *p_name, omp_clause_mask mask, tree *cclauses,
+		     std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		     bool *if_p, location_t master_loc)
 {
   tree block, clauses, ret;
@@ -26158,7 +26160,7 @@ c_parser_omp_master (location_t loc, c_parser *parser,
 	      "%<master%> construct deprecated since OpenMP 5.1, use "
 	      "%<masked%>");
 
-  strcat (p_name, " master");
+  p_name += " master";
 
   if (c_parser_next_token_is (parser, CPP_NAME))
     {
@@ -26193,7 +26195,7 @@ c_parser_omp_master (location_t loc, c_parser *parser,
 
   if (cclauses)
     {
-      clauses = c_parser_omp_all_clauses (parser, mask, p_name, false);
+      clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), false);
       omp_split_clauses (loc, OMP_MASTER, mask, clauses, cclauses);
     }
   else
@@ -26215,12 +26217,12 @@ c_parser_omp_master (location_t loc, c_parser *parser,
 
 static tree
 c_parser_omp_masked (location_t loc, c_parser *parser,
-		     char *p_name, omp_clause_mask mask, tree *cclauses,
+		     std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		     bool *if_p)
 {
   tree block, clauses, ret;
 
-  strcat (p_name, " masked");
+  p_name += " masked";
   mask |= OMP_MASKED_CLAUSE_MASK;
 
   if (c_parser_next_token_is (parser, CPP_NAME))
@@ -26255,7 +26257,7 @@ c_parser_omp_masked (location_t loc, c_parser *parser,
       return NULL_TREE;
     }
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_MASKED, mask, clauses, cclauses);
@@ -26471,16 +26473,16 @@ c_parser_omp_sections_scope (location_t sections_loc, c_parser *parser)
 
 static tree
 c_parser_omp_sections (location_t loc, c_parser *parser,
-		       char *p_name, omp_clause_mask mask, tree *cclauses)
+		       std::string &p_name, omp_clause_mask mask, tree *cclauses)
 {
   tree block, clauses, ret;
 
-  strcat (p_name, " sections");
+  p_name += " sections";
   mask |= OMP_SECTIONS_CLAUSE_MASK;
   if (cclauses)
     mask &= ~(OMP_CLAUSE_MASK_1 << PRAGMA_OMP_CLAUSE_NOWAIT);
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_SECTIONS, mask, clauses, cclauses);
@@ -26526,12 +26528,12 @@ c_parser_omp_sections (location_t loc, c_parser *parser,
 
 static tree
 c_parser_omp_parallel (location_t loc, c_parser *parser,
-		       char *p_name, omp_clause_mask mask, tree *cclauses,
+		       std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		       bool *if_p)
 {
   tree stmt, clauses, block;
 
-  strcat (p_name, " parallel");
+  p_name += " parallel";
   mask |= OMP_PARALLEL_CLAUSE_MASK;
   /* #pragma omp target parallel{, for, for simd} disallow copyin clause.  */
   if ((mask & (OMP_CLAUSE_MASK_1 << PRAGMA_OMP_CLAUSE_MAP)) != 0
@@ -26677,7 +26679,7 @@ c_parser_omp_parallel (location_t loc, c_parser *parser,
       return NULL_TREE;
     }
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_PARALLEL, mask, clauses, cclauses);
@@ -27095,12 +27097,12 @@ c_parser_omp_cancellation_point (c_parser *parser, enum pragma_context context)
 
 static tree
 c_parser_omp_distribute (location_t loc, c_parser *parser,
-			 char *p_name, omp_clause_mask mask, tree *cclauses,
+			 std::string &p_name, omp_clause_mask mask, tree *cclauses,
 			 bool *if_p)
 {
   tree clauses, block, ret;
 
-  strcat (p_name, " distribute");
+  p_name += " distribute";
   mask |= OMP_DISTRIBUTE_CLAUSE_MASK;
 
   if (c_parser_next_token_is (parser, CPP_NAME))
@@ -27153,7 +27155,7 @@ c_parser_omp_distribute (location_t loc, c_parser *parser,
       return NULL_TREE;
     }
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_DISTRIBUTE, mask, clauses, cclauses);
@@ -27185,12 +27187,12 @@ c_parser_omp_distribute (location_t loc, c_parser *parser,
 
 static tree
 c_parser_omp_teams (location_t loc, c_parser *parser,
-		    char *p_name, omp_clause_mask mask, tree *cclauses,
+		    std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		    bool *if_p)
 {
   tree clauses, block, ret;
 
-  strcat (p_name, " teams");
+  p_name += " teams";
   mask |= OMP_TEAMS_CLAUSE_MASK;
 
   if (c_parser_next_token_is (parser, CPP_NAME))
@@ -27252,7 +27254,7 @@ c_parser_omp_teams (location_t loc, c_parser *parser,
       return NULL_TREE;
     }
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_TEAMS, mask, clauses, cclauses);
@@ -27688,11 +27690,10 @@ c_parser_omp_target (c_parser *parser, enum pragma_context context, bool *if_p)
       if (ccode != ERROR_MARK)
 	{
 	  tree cclauses[C_OMP_CLAUSE_SPLIT_COUNT];
-	  char p_name[sizeof ("#pragma omp target teams distribute "
-			      "parallel for simd")];
+	  std::string p_name;
 
 	  c_parser_consume_token (parser);
-	  strcpy (p_name, "#pragma omp target");
+	  p_name = "#pragma omp target";
 	  if (!flag_openmp)  /* flag_openmp_simd  */
 	    {
 	      tree stmt;
@@ -30289,12 +30290,12 @@ c_finish_taskloop_clauses (tree clauses)
 
 static tree
 c_parser_omp_taskloop (location_t loc, c_parser *parser,
-		       char *p_name, omp_clause_mask mask, tree *cclauses,
+		       std::string &p_name, omp_clause_mask mask, tree *cclauses,
 		       bool *if_p)
 {
   tree clauses, block, ret;
 
-  strcat (p_name, " taskloop");
+  p_name += " taskloop";
   mask |= OMP_TASKLOOP_CLAUSE_MASK;
   /* #pragma omp parallel master taskloop{, simd} disallow in_reduction
      clause.  */
@@ -30336,7 +30337,7 @@ c_parser_omp_taskloop (location_t loc, c_parser *parser,
       return NULL_TREE;
     }
 
-  clauses = c_parser_omp_all_clauses (parser, mask, p_name, cclauses == NULL);
+  clauses = c_parser_omp_all_clauses (parser, mask, p_name.c_str (), cclauses == NULL);
   if (cclauses)
     {
       omp_split_clauses (loc, OMP_TASKLOOP, mask, clauses, cclauses);
@@ -31302,7 +31303,7 @@ c_parser_omp_construct (c_parser *parser, bool *if_p)
   enum pragma_kind p_kind;
   location_t loc;
   tree stmt;
-  char p_name[sizeof "#pragma omp teams distribute parallel for simd"];
+  std::string p_name;
   omp_clause_mask mask (0);
 
   loc = c_parser_peek_token (parser)->location;
@@ -31315,7 +31316,7 @@ c_parser_omp_construct (c_parser *parser, bool *if_p)
       c_parser_omp_atomic (loc, parser, true);
       return;
     case PRAGMA_OACC_CACHE:
-      strcpy (p_name, "#pragma acc");
+      p_name = "#pragma acc";
       stmt = c_parser_oacc_cache (loc, parser);
       break;
     case PRAGMA_OACC_DATA:
@@ -31327,15 +31328,15 @@ c_parser_omp_construct (c_parser *parser, bool *if_p)
     case PRAGMA_OACC_KERNELS:
     case PRAGMA_OACC_PARALLEL:
     case PRAGMA_OACC_SERIAL:
-      strcpy (p_name, "#pragma acc");
+      p_name = "#pragma acc";
       stmt = c_parser_oacc_compute (loc, parser, p_kind, p_name, if_p);
       break;
     case PRAGMA_OACC_LOOP:
-      strcpy (p_name, "#pragma acc");
+      p_name = "#pragma acc";
       stmt = c_parser_oacc_loop (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OACC_WAIT:
-      strcpy (p_name, "#pragma wait");
+      p_name = "#pragma wait";
       stmt = c_parser_oacc_wait (loc, parser, p_name);
       break;
     case PRAGMA_OMP_ATOMIC:
@@ -31345,39 +31346,39 @@ c_parser_omp_construct (c_parser *parser, bool *if_p)
       stmt = c_parser_omp_critical (loc, parser, if_p);
       break;
     case PRAGMA_OMP_DISTRIBUTE:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_distribute (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_FOR:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_for (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_LOOP:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_loop (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_MASKED:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_masked (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_MASTER:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_master (loc, parser, p_name, mask, NULL, if_p,
 				  UNKNOWN_LOCATION);
       break;
     case PRAGMA_OMP_PARALLEL:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_parallel (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_SCOPE:
       stmt = c_parser_omp_scope (loc, parser, if_p);
       break;
     case PRAGMA_OMP_SECTIONS:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_sections (loc, parser, p_name, mask, NULL);
       break;
     case PRAGMA_OMP_SIMD:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_simd (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_SINGLE:
@@ -31390,11 +31391,11 @@ c_parser_omp_construct (c_parser *parser, bool *if_p)
       stmt = c_parser_omp_taskgroup (loc, parser, if_p);
       break;
     case PRAGMA_OMP_TASKLOOP:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_taskloop (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_TEAMS:
-      strcpy (p_name, "#pragma omp");
+      p_name = "#pragma omp";
       stmt = c_parser_omp_teams (loc, parser, p_name, mask, NULL, if_p);
       break;
     case PRAGMA_OMP_ASSUME:

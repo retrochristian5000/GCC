@@ -9686,6 +9686,9 @@ push_array_bounds (unsigned HOST_WIDE_INT bounds)
   PUSH_SPELLING (SPELLING_BOUNDS, bounds, u.i);
 }
 
+/* Space for a bracketed unsigned HOST_WIDE_INT and its NUL.  */
+static const size_t spelling_bound_size = 25;
+
 /* Compute the maximum size in bytes of the printed spelling.  */
 
 static int
@@ -9697,7 +9700,7 @@ spelling_length (void)
   for (p = spelling_base; p < spelling; p++)
     {
       if (p->kind == SPELLING_BOUNDS)
-	size += 25;
+	size += spelling_bound_size;
       else
 	size += strlen (p->u.s) + 1;
     }
@@ -9716,7 +9719,8 @@ print_spelling (char *buffer)
   for (p = spelling_base; p < spelling; p++)
     if (p->kind == SPELLING_BOUNDS)
       {
-	sprintf (d, "[" HOST_WIDE_INT_PRINT_UNSIGNED "]", p->u.i);
+	snprintf (d, spelling_bound_size,
+		  "[" HOST_WIDE_INT_PRINT_UNSIGNED "]", p->u.i);
 	d += strlen (d);
       }
     else

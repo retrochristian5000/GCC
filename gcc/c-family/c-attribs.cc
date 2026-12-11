@@ -2060,9 +2060,9 @@ handle_mode_attribute (tree *node, tree name, tree args,
       if (len > 4 && p[0] == '_' && p[1] == '_'
 	  && p[len - 1] == '_' && p[len - 2] == '_')
 	{
-	  char *newp = (char *) alloca (len - 1);
+	  char *newp = (char *) alloca (len - 3);
 
-	  strcpy (newp, &p[2]);
+	  memcpy (newp, p + 2, len - 4);
 	  newp[len - 4] = '\0';
 	  p = newp;
 	}
@@ -5065,9 +5065,12 @@ append_access_attr_idxs (tree node[3], tree attrs, const char *attrstr,
 			 char code, HOST_WIDE_INT idxs[2])
 {
   char attrspec[80];
-  int n = sprintf (attrspec, "%c%u", code, (unsigned) idxs[0] - 1);
   if (idxs[1])
-    n += sprintf (attrspec + n, ",%u", (unsigned) idxs[1] - 1);
+    snprintf (attrspec, sizeof (attrspec), "%c%u,%u", code,
+	      (unsigned) idxs[0] - 1, (unsigned) idxs[1] - 1);
+  else
+    snprintf (attrspec, sizeof (attrspec), "%c%u", code,
+	      (unsigned) idxs[0] - 1);
 
   return append_access_attr (node, attrs, attrstr, attrspec);
 }
@@ -5574,7 +5577,7 @@ build_attr_access_from_parms (tree parms, bool skip_voidptr)
 	      {
 		char buf[40];
 		unsigned HOST_WIDE_INT n = tree_to_uhwi (mval) + 1;
-		sprintf (buf, HOST_WIDE_INT_PRINT_UNSIGNED, n);
+		snprintf (buf, sizeof (buf), HOST_WIDE_INT_PRINT_UNSIGNED, n);
 		spec += buf;
 	      }
 	  }
@@ -5605,13 +5608,9 @@ build_attr_access_from_parms (tree parms, bool skip_voidptr)
 		{
 		  /* BOUND previously seen in the parameter list.  */
 		  TREE_PURPOSE (vb) = size_int (*psizpos);
-		  /* Format the position string in place.  */
-		  int len = snprintf (NULL, 0, "$%u", *psizpos);
-		  size_t specend = spec.length ();
-		  spec.resize (specend + len + 1);
-		  sprintf (&spec[specend], "$%u", *psizpos);
-		  /* Trim the trailing NUL.  */
-		  spec.resize (specend + len);
+		  char pos[HOST_BITS_PER_INT / 3 + 3];
+		  snprintf (pos, sizeof (pos), "$%u", *psizpos);
+		  spec += pos;
 		}
 	      else
 		{
