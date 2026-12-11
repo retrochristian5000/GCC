@@ -52,8 +52,8 @@ test -f mpfr/configure
 test -f mpc/configure
 test ! -e cache/mpc-1.3.1.tar.gz
 if PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
-    --no-gettext --no-isl --no-verify --directory=cache; then
-    echo "Missing MPC archive was accepted without --no-mpc" >&2
+    --no-gettext --no-isl --mpc --no-verify --directory=cache; then
+    echo "Missing MPC archive was accepted with --mpc" >&2
     exit 1
 fi
 # Both editable forks may be supplied, leaving only GMP to download.
@@ -68,6 +68,23 @@ test "$(readlink mpfr)" = fork-mpfr
 test "$(readlink mpc)" = fork-mpc
 test ! -e cache/mpfr-4.2.2.tar.bz2
 test ! -e cache/mpc-1.3.1.tar.gz
+# The default also recognizes the two supplied forks without skip flags.
+PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
+    --no-gettext --no-isl --no-verify --directory=cache
+test "$(readlink mpfr)" = fork-mpfr
+test "$(readlink mpc)" = fork-mpc
+test ! -e cache/mpfr-4.2.2.tar.bz2
+test ! -e cache/mpc-1.3.1.tar.gz
+# An incomplete supplied source must not silently fall back to downloads.
+rm -f fork-mpfr/configure
+if PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
+    --no-gettext --no-isl --no-verify --directory=cache; then
+    echo "Incomplete supplied MPFR source was accepted" >&2
+    exit 1
+fi
+test "$(readlink mpfr)" = fork-mpfr
+test ! -e cache/mpfr-4.2.2.tar.bz2
+touch fork-mpfr/configure
 if PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
     --no-gettext --no-isl --no-mpfr --mpfr --no-mpc --no-verify --directory=cache; then
     echo "Missing MPFR archive was accepted with --mpfr" >&2

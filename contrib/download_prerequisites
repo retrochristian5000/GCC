@@ -53,8 +53,8 @@ force=0
 only_gettext=false
 with_gettext=true
 with_math=true
-with_mpfr=true
-with_mpc=true
+with_mpfr=auto
+with_mpc=auto
 OS=$(uname)
 
 die() {
@@ -88,9 +88,13 @@ The following options are available:
  --no-math        skip GMP, MPFR and MPC (use installed host libraries)
  --math           enable math prerequisite downloads (default)
  --no-mpfr        skip MPFR only (use separately supplied MPFR sources)
- --mpfr           include MPFR when math downloads are enabled (default)
+ --mpfr           explicitly include MPFR when math downloads are enabled
  --no-mpc         skip MPC only (use separately supplied MPC sources)
- --mpc            include MPC when math downloads are enabled (default)
+ --mpc            explicitly include MPC when math downloads are enabled
+
+ By default, configured MPFR and MPC sources already present in the GCC
+ tree are reused unless they are links to the downloader's own archives.
+ --force does not override this automatic source selection.
  --help           show this text and exit
  --version        show version information and exit
 
@@ -264,6 +268,40 @@ esac
 
 [ -d "${directory}" ]                                                         \
     || die "No such directory: ${directory}"
+
+# Keep separately supplied math source trees distinct from the archive
+# links managed by this script. Compare physical paths so relative links
+# and alternate spellings of --directory do not change source ownership.
+select_math_archive() {
+    mode=$1
+    name=$2
+    archive=$3
+    if [ "$mode" != auto ]; then
+        printf '%s\n' "$mode"
+        return
+    fi
+    if [ ! -e "$name" ] && [ ! -L "$name" ]; then
+        printf '%s\n' true
+        return
+    fi
+    archive_root=$(CDPATH= cd "$directory" && pwd -P) \
+        || die "Cannot resolve prerequisite directory $directory"
+    source_root=$(CDPATH= cd "./$name" 2>/dev/null && pwd -P) \
+        || die "Cannot resolve supplied $name source: $name"
+    if [ "$source_root" = "$archive_root/${archive%.tar*}" ]; then
+        printf '%s\n' true
+    elif [ -f "$name/configure" ]; then
+        printf '%s\n' "Using separately supplied $name sources at $source_root" >&2
+        printf '%s\n' false
+    else
+        die "Incomplete supplied $name source: missing configure"
+    fi
+}
+
+if "${with_math}" && ! "${only_gettext}"; then
+    with_mpfr=$(select_math_archive "$with_mpfr" mpfr "$mpfr") || exit 1
+    with_mpc=$(select_math_archive "$with_mpc" mpc "$mpc") || exit 1
+fi
 
 # No download tools are necessary if the requested package set is empty.
 if [ -z "$(echo_archives)" ]; then
