@@ -71,14 +71,17 @@ c_fold_array_ref (tree type, tree ary, tree index)
   unsigned elem_nchars = (TYPE_PRECISION (elem_type)
 			  / TYPE_PRECISION (char_type_node));
   unsigned len = (unsigned) TREE_STRING_LENGTH (ary) / elem_nchars;
+  unsigned HOST_WIDE_INT i = tree_to_uhwi (index);
+  /* LEN and I count elements, not bytes.  Reject out-of-range indices
+     before folding the array bound or computing the byte offset.  */
+  if (i >= len)
+    return NULL_TREE;
+
   tree nelts_minus_one = array_type_nelts_minus_one (TREE_TYPE (ary));
   bool dummy1 = true, dummy2 = true;
   nelts_minus_one = c_fully_fold_internal (nelts_minus_one, true, &dummy1,
 					   &dummy2, false, false);
-  unsigned HOST_WIDE_INT i = tree_to_uhwi (index);
-  if (!tree_int_cst_le (index, nelts_minus_one)
-      || i >= len
-      || i + elem_nchars > len)
+  if (!tree_int_cst_le (index, nelts_minus_one))
     return NULL_TREE;
 
   if (elem_nchars == 1)
