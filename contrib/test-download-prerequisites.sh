@@ -56,4 +56,21 @@ if PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
     echo "Missing MPC archive was accepted without --no-mpc" >&2
     exit 1
 fi
+# Both editable forks may be supplied, leaving only GMP to download.
+rm -f mpfr cache/mpfr-4.2.2.tar.bz2
+mkdir -p fork-mpfr
+touch fork-mpfr/configure
+ln -s fork-mpfr mpfr
+PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
+    --no-gettext --no-isl --no-mpfr --no-mpc --no-verify --directory=cache
+test -f gmp/configure
+test "$(readlink mpfr)" = fork-mpfr
+test "$(readlink mpc)" = fork-mpc
+test ! -e cache/mpfr-4.2.2.tar.bz2
+test ! -e cache/mpc-1.3.1.tar.gz
+if PATH="$tmp/tools" /bin/sh contrib/download_prerequisites \
+    --no-gettext --no-isl --no-mpfr --mpfr --no-mpc --no-verify --directory=cache; then
+    echo "Missing MPFR archive was accepted with --mpfr" >&2
+    exit 1
+fi
 printf '%s\n' 'Offline prerequisite regression passed'

@@ -41,7 +41,7 @@ echo_archives() {
     if "${only_gettext}"; then return; fi
     if "${with_math}"; then
         echo "${gmp}"
-        echo "${mpfr}"
+        if "${with_mpfr}"; then echo "${mpfr}"; fi
         if "${with_mpc}"; then echo "${mpc}"; fi
     fi
     if [ ${graphite} -gt 0 ]; then echo "${isl}"; fi
@@ -53,6 +53,7 @@ force=0
 only_gettext=false
 with_gettext=true
 with_math=true
+with_mpfr=true
 with_mpc=true
 OS=$(uname)
 
@@ -86,6 +87,8 @@ The following options are available:
  --no-gettext     skip gettext (for builds with NLS disabled)
  --no-math        skip GMP, MPFR and MPC (use installed host libraries)
  --math           enable math prerequisite downloads (default)
+ --no-mpfr        skip MPFR only (use separately supplied MPFR sources)
+ --mpfr           include MPFR when math downloads are enabled (default)
  --no-mpc         skip MPC only (use separately supplied MPC sources)
  --mpc            include MPC when math downloads are enabled (default)
  --help           show this text and exit
@@ -184,6 +187,12 @@ do
                 ;;
             --math)
                 with_math=true
+                ;;
+            --no-mpfr)
+                with_mpfr=false
+                ;;
+            --mpfr)
+                with_mpfr=true
                 ;;
             --no-mpc)
                 with_mpc=false
