@@ -95,14 +95,18 @@ AC_SYS_LARGEFILE
 # up critical shell variables.
 GLIBCXX_CONFIGURE
 
-# Libtool setup.
+# Libtool setup.  Keep dlopen probes conditional on the target libc.
+# LT_INIT options expand at M4 time, so retain the shell condition in
+# this configure's local definition of the dlopen option.
+LT_OPTION_DEFINE([LT_INIT], [dlopen], [
 if test "x${with_newlib}" != "xyes" &&
     test "x${with_picolibc}" != "xyes" &&
     test "x${with_avrlibc}" != "xyes" &&
     test "x$with_headers" != "xno"; then
-  AC_LIBTOOL_DLOPEN
+  enable_dlopen=yes
 fi
-LT_INIT
+])
+LT_INIT([dlopen])
 ACX_LT_HOST_FLAGS
 AC_SUBST(enable_shared)
 AC_SUBST(enable_static)

@@ -23,7 +23,7 @@ AC_CONFIG_SRCDIR([objc/objc.h])
 AC_CONFIG_MACRO_DIRS([../config] [..])
 GCC_TOPLEV_SUBDIRS
 
-# We need the following definitions because AC_PROG_LIBTOOL relies on them
+# We need the following definitions because LT_INIT relies on them
 PACKAGE=libobjc
 # Version is pulled out to make it a bit easier to change using sed.
 VERSION=4:0:0
