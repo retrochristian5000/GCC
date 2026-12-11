@@ -80,6 +80,7 @@ along with GCC; see the file COPYING3.  If not see
 #include "tree-vrp.h"
 #include "tree-ssanames.h"
 #include "selftest.h"
+#include "realmpfr.h"
 #include "attribs.h"
 #include "tree-vector-builder.h"
 #include "vec-perm-indices.h"
@@ -18028,12 +18029,48 @@ test_vec_unpack_folding ()
     }
 }
 
+/* Check the MPFR-to-real bridge at ordinary and large precisions.  */
+
+static void
+test_mpfr_real_conversion ()
+{
+  const mpfr_prec_t precisions[] = { 24, 53, 64, 113, SIGNIFICAND_BITS,
+				    499, 500, 501, 1024 };
+  const mpfr_rnd_t rounds[] = { MPFR_RNDN, MPFR_RNDZ, MPFR_RNDU,
+				MPFR_RNDD, MPFR_RNDA };
+  for (mpfr_prec_t prec : precisions)
+    {
+      auto_mpfr m (prec);
+      for (mpfr_rnd_t rnd : rounds)
+	{
+	  REAL_VALUE_TYPE expected, actual;
+	  mpfr_set_si_2exp (m, -3, -2, MPFR_RNDN);
+	  real_from_string (&expected, "-0x.cp0");
+	  real_from_mpfr (&actual, m, NULL_TREE, rnd);
+	  ASSERT_TRUE (real_identical (&expected, &actual));
+
+	  mpfr_set_zero (m, -1);
+	  real_from_mpfr (&actual, m, NULL_TREE, rnd);
+	  ASSERT_TRUE (real_isnegzero (&actual));
+
+	  mpfr_set_si_2exp (m, -1, MAX_EXP + 8, MPFR_RNDN);
+	  real_from_mpfr (&actual, m, NULL_TREE, rnd);
+	  ASSERT_TRUE (real_isinf (&actual, true));
+
+	  mpfr_set_si_2exp (m, -1, -MAX_EXP - 8, MPFR_RNDN);
+	  real_from_mpfr (&actual, m, NULL_TREE, rnd);
+	  ASSERT_TRUE (real_isnegzero (&actual));
+	}
+    }
+}
+
 /* Run all of the selftests within this file.  */
 
 void
 fold_const_cc_tests ()
 {
   test_arithmetic_folding ();
+  test_mpfr_real_conversion ();
   test_vector_folding ();
   test_vec_duplicate_folding ();
   test_vec_unpack_folding ();

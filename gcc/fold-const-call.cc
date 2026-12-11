@@ -158,15 +158,12 @@ do_mpfr_sincos (real_value *result_sin, real_value *result_cos,
 
   int prec = format->p;
   mpfr_rnd_t rnd = format->round_towards_zero ? MPFR_RNDZ : MPFR_RNDN;
-  mpfr_t m, ms, mc;
-
-  mpfr_inits2 (prec, m, ms, mc, NULL);
+  auto_mpfr m (prec), ms (prec), mc (prec);
   mpfr_from_real (m, arg, MPFR_RNDN);
   mpfr_clear_flags ();
   bool inexact = mpfr_sin_cos (ms, mc, m, rnd);
   bool ok = (do_mpfr_ckconv (result_sin, ms, inexact, format)
 	     && do_mpfr_ckconv (result_cos, mc, inexact, format));
-  mpfr_clears (m, ms, mc, NULL);
 
   return ok;
 }
@@ -191,15 +188,12 @@ do_mpfr_arg2 (real_value *result,
 
   int prec = format->p;
   mpfr_rnd_t rnd = format->round_towards_zero ? MPFR_RNDZ : MPFR_RNDN;
-  mpfr_t m0, m1;
-
-  mpfr_inits2 (prec, m0, m1, NULL);
+  auto_mpfr m0 (prec), m1 (prec);
   mpfr_from_real (m0, arg0, MPFR_RNDN);
   mpfr_from_real (m1, arg1, MPFR_RNDN);
   mpfr_clear_flags ();
   bool inexact = func (m0, m0, m1, rnd);
   bool ok = do_mpfr_ckconv (result, m0, inexact, format);
-  mpfr_clears (m0, m1, NULL);
 
   return ok;
 }
@@ -256,16 +250,13 @@ do_mpfr_arg3 (real_value *result,
 
   int prec = format->p;
   mpfr_rnd_t rnd = format->round_towards_zero ? MPFR_RNDZ : MPFR_RNDN;
-  mpfr_t m0, m1, m2;
-
-  mpfr_inits2 (prec, m0, m1, m2, NULL);
+  auto_mpfr m0 (prec), m1 (prec), m2 (prec);
   mpfr_from_real (m0, arg0, MPFR_RNDN);
   mpfr_from_real (m1, arg1, MPFR_RNDN);
   mpfr_from_real (m2, arg2, MPFR_RNDN);
   mpfr_clear_flags ();
   bool inexact = func (m0, m0, m1, m2, rnd);
   bool ok = do_mpfr_ckconv (result, m0, inexact, format);
-  mpfr_clears (m0, m1, m2, NULL);
 
   return ok;
 }

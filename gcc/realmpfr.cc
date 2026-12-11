@@ -62,7 +62,7 @@ real_from_mpfr (REAL_VALUE_TYPE *r, mpfr_srcptr m, const real_format *format,
 		mpfr_rnd_t rndmode)
 {
   /* We use a string as an intermediate type.  */
-  char buf[128], *rstr;
+  char digits[128], buf[160];
   mpfr_exp_t exp;
 
   /* Take care of Infinity and NaN.  */
@@ -80,25 +80,41 @@ real_from_mpfr (REAL_VALUE_TYPE *r, mpfr_srcptr m, const real_format *format,
       return;
     }
 
-  rstr = mpfr_get_str (NULL, &exp, 16, 0, m, rndmode);
+  /* With N == 0, base 16 needs at most ceil(P / 4) + 1
+     digits for precision P, plus a sign and a terminating NUL.
+     Use caller-owned storage in the common case without requiring
+     mpfr_get_str_ndigits from newer MPFR versions.  */
+  const mpfr_prec_t stack_precision = 4 * (sizeof (digits) - 3);
+  char *rstr = mpfr_get_str (mpfr_get_prec (m) <= stack_precision
+			    ? digits : NULL, &exp, 16, 0, m, rndmode);
+  gcc_assert (rstr != NULL);
 
-  /* The additional 12 chars add space for the sprintf below.  This
-     leaves 6 digits for the exponent which is supposedly enough.  */
-  gcc_assert (rstr != NULL && strlen (rstr) < sizeof (buf) - 12);
-
-  /* REAL_VALUE_ATOF expects the exponent for mantissa * 2**exp,
-     mpfr_get_str returns the exponent for mantissa * 16**exp, adjust
-     for that.  */
-  exp *= 4;
-
-  if (rstr[0] == '-')
-    sprintf (buf, "-0x.%sp%d", &rstr[1], (int) exp);
+  /* REAL_VALUE_ATOF expects a binary exponent.  Saturate an exponent
+     outside its representable range before multiplying or narrowing.
+     The parser then handles overflow or underflow with the same sign.  */
+  int binary_exp;
+  if (exp > MAX_EXP / 4)
+    binary_exp = MAX_EXP + 1;
+  else if (exp < -(MAX_EXP / 4))
+    binary_exp = -MAX_EXP - 1;
   else
-    sprintf (buf, "0x.%sp%d", rstr, (int) exp);
+    binary_exp = (int) exp * 4;
 
-  mpfr_free_str (rstr);
+  size_t length = strlen (rstr) + 32;
+  char *text = length <= sizeof (buf) ? buf : XNEWVEC (char, length);
+  int n;
+  if (rstr[0] == '-')
+    n = snprintf (text, length, "-0x.%sp%d", rstr + 1, binary_exp);
+  else
+    n = snprintf (text, length, "0x.%sp%d", rstr, binary_exp);
+  gcc_assert (n >= 0 && (size_t) n < length);
 
-  real_from_string (r, buf);
+  if (rstr != digits)
+    mpfr_free_str (rstr);
+
+  real_from_string (r, text);
+  if (text != buf)
+    XDELETEVEC (text);
 }
 
 /* Convert from MPFR to REAL_VALUE_TYPE, for a given type TYPE and rounding
