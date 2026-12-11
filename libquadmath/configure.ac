@@ -72,7 +72,7 @@ m4_rename_force([real_PRECIOUS],[_AC_ARG_VAR_PRECIOUS])
 
 AC_SUBST(CFLAGS)
 
-AM_PROG_CC_C_O
+dnl AC_PROG_CC already includes Automake's combined -c/-o check.
 
 if test "x$GCC" != "xyes"; then
   AC_MSG_ERROR([libquadmath must be built with GCC])

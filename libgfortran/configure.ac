@@ -125,7 +125,7 @@ m4_rename_force([real_PRECIOUS],[_AC_ARG_VAR_PRECIOUS])
 
 AC_SUBST(CFLAGS)
 
-AM_PROG_CC_C_O
+dnl AC_PROG_CC already includes Automake's combined -c/-o check.
 
 # Add -Wall -fno-repack-arrays -fno-underscoring if we are using GCC.
 have_real_17=no

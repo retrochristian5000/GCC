@@ -58,7 +58,7 @@ GCC_CET_FLAGS(CET_FLAGS)
 AC_SUBST(CET_FLAGS)
 
 AM_PROG_AS
-AM_PROG_CC_C_O
+dnl AC_PROG_CC already includes Automake's combined -c/-o check.
 AC_PROG_EGREP
 LT_INIT
 AM_CONDITIONAL([ENABLE_DARWIN_AT_RPATH], [test x$enable_darwin_at_rpath = xyes])

@@ -129,7 +129,7 @@ AC_PROG_CC
 AC_PROG_CXX
 m4_rename_force([real_PRECIOUS],[_AC_ARG_VAR_PRECIOUS])
 
-AM_PROG_CC_C_O
+dnl AC_PROG_CC already includes Automake's combined -c/-o check.
 
 AC_SUBST(CFLAGS)
 AC_SUBST(CXXFLAGS)
