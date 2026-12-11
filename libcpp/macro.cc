@@ -708,16 +708,37 @@ _cpp_builtin_macro_text (cpp_reader *pfile, cpp_hashnode *node,
 	      struct tm *tb = (kind == CPP_time_kind::FIXED
 			       ? gmtime : localtime) (&tt);
 
-	      pfile->date = _cpp_unaligned_alloc (pfile,
-						  sizeof ("\"Oct 11 1347\""));
-	      sprintf ((char *) pfile->date, "\"%s %2d %4d\"",
-		       monthnames[tb->tm_mon], tb->tm_mday,
-		       tb->tm_year + 1900);
+	      char date[sizeof ("\"Oct 11 1347\"")];
+	      char time[sizeof ("\"12:34:56\"")];
 
-	      pfile->time = _cpp_unaligned_alloc (pfile,
-						  sizeof ("\"12:34:56\""));
-	      sprintf ((char *) pfile->time, "\"%02d:%02d:%02d\"",
-		       tb->tm_hour, tb->tm_min, tb->tm_sec);
+	      /* Conversion can fail, and the macro format has a fixed
+		 four-digit year.  Check the range before adding 1900
+		 or indexing the month names.  */
+	      if (!tb || tb->tm_mon < 0 || tb->tm_mon >= 12
+		  || tb->tm_year < -1900 || tb->tm_year > 8099
+		  || tb->tm_mday < 1 || tb->tm_mday > 31
+		  || tb->tm_hour < 0 || tb->tm_hour > 23
+		  || tb->tm_min < 0 || tb->tm_min > 59
+		  || tb->tm_sec < 0 || tb->tm_sec > 60
+		  || snprintf (date, sizeof (date), "\"%s %2d %4d\"",
+			       monthnames[tb->tm_mon], tb->tm_mday,
+			       tb->tm_year + 1900) != (int) sizeof (date) - 1
+		  || snprintf (time, sizeof (time), "\"%02d:%02d:%02d\"",
+			       tb->tm_hour, tb->tm_min, tb->tm_sec)
+		     != (int) sizeof (time) - 1)
+		{
+		  cpp_error (pfile, CPP_DL_WARNING,
+			     "could not determine date and time");
+		  pfile->date = UC"\"??? ?? ????\"";
+		  pfile->time = UC"\"??:??:??\"";
+		}
+	      else
+		{
+		  pfile->date = _cpp_unaligned_alloc (pfile, sizeof (date));
+		  pfile->time = _cpp_unaligned_alloc (pfile, sizeof (time));
+		  memcpy ((char *) pfile->date, date, sizeof (date));
+		  memcpy ((char *) pfile->time, time, sizeof (time));
+		}
 	    }
 	}
 
@@ -777,7 +798,7 @@ _cpp_builtin_macro_text (cpp_reader *pfile, cpp_hashnode *node,
     {
       /* 21 bytes holds all NUL-terminated unsigned 64-bit numbers.  */
       result = _cpp_unaligned_alloc (pfile, 21);
-      sprintf ((char *) result, "%u", number);
+      snprintf ((char *) result, 21, "%u", number);
     }
 
   return result;

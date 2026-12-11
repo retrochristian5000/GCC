@@ -965,7 +965,7 @@ decl_name (enum decl_mode mode)
   else if (mode == dm_insn_reserv)
     return "dm_insn_reserv";
   else
-    sprintf (str, "unknown (%d)", (int) mode);
+    snprintf (str, sizeof (str), "unknown (%d)", (int) mode);
   return str;
 }
 
@@ -6854,7 +6854,8 @@ form_regexp (regexp_t regexp)
 	    || REGEXP_REPEAT (regexp)->regexp->mode == rm_allof
 	    || REGEXP_REPEAT (regexp)->regexp->mode == rm_oneof)
 	  obstack_1grow (&irp, ')');
-	sprintf (digits, "*%d", REGEXP_REPEAT (regexp)->repeat_num);
+	snprintf (digits, sizeof (digits), "*%d",
+		  REGEXP_REPEAT (regexp)->repeat_num);
 	obstack_grow (&irp, digits, strlen (digits));
 	break;
       }

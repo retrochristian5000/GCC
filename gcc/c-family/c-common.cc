@@ -4489,20 +4489,20 @@ c_common_nodes_and_builtins (void)
 
   for (i = 0; i < NUM_INT_N_ENTS; i ++)
     {
-      char name[25];
+      char name[HOST_BITS_PER_INT / 3 + sizeof ("__int__ unsigned") + 2];
 
-      sprintf (name, "__int%d", int_n_data[i].bitsize);
+      snprintf (name, sizeof (name), "__int%d", int_n_data[i].bitsize);
       record_builtin_type ((enum rid)(RID_FIRST_INT_N + i), name,
 			   int_n_trees[i].signed_type);
-      sprintf (name, "__int%d__", int_n_data[i].bitsize);
+      snprintf (name, sizeof (name), "__int%d__", int_n_data[i].bitsize);
       record_builtin_type ((enum rid)(RID_FIRST_INT_N + i), name,
 			   int_n_trees[i].signed_type);
       ridpointers[RID_FIRST_INT_N + i]
 	= DECL_NAME (TYPE_NAME (int_n_trees[i].signed_type));
 
-      sprintf (name, "__int%d unsigned", int_n_data[i].bitsize);
+      snprintf (name, sizeof (name), "__int%d unsigned", int_n_data[i].bitsize);
       record_builtin_type (RID_MAX, name, int_n_trees[i].unsigned_type);
-      sprintf (name, "__int%d__ unsigned", int_n_data[i].bitsize);
+      snprintf (name, sizeof (name), "__int%d__ unsigned", int_n_data[i].bitsize);
       record_builtin_type (RID_MAX, name, int_n_trees[i].unsigned_type);
     }
 
@@ -4697,9 +4697,10 @@ c_common_nodes_and_builtins (void)
     for (i = 0; i < NUM_FLOATN_NX_TYPES; i++)
       if (COMPLEX_FLOATN_NX_TYPE_NODE (i) != NULL_TREE)
 	{
-	  char buf[30];
-	  sprintf (buf, "complex _Float%d%s", floatn_nx_types[i].n,
-		   floatn_nx_types[i].extended ? "x" : "");
+	  char buf[HOST_BITS_PER_INT / 3 + sizeof ("complex _Floatx") + 2];
+	  snprintf (buf, sizeof (buf), "complex _Float%d%s",
+		    floatn_nx_types[i].n,
+		    floatn_nx_types[i].extended ? "x" : "");
 	  lang_hooks.decls.pushdecl
 	    (build_decl (UNKNOWN_LOCATION,
 			 TYPE_DECL,
@@ -6216,7 +6217,8 @@ parse_optimize_options (tree args, bool attr_p)
       if (TREE_CODE (value) == INTEGER_CST)
 	{
 	  char buffer[HOST_BITS_PER_LONG / 3 + 4];
-	  sprintf (buffer, "-O%ld", (long) TREE_INT_CST_LOW (value));
+	  snprintf (buffer, sizeof (buffer), "-O%ld",
+		    (long) TREE_INT_CST_LOW (value));
 	  vec_safe_push (optimize_args, ggc_strdup (buffer));
 	}
 

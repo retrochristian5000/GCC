@@ -4862,7 +4862,9 @@ cpp_output_line_to_string (cpp_reader *pfile, const unsigned char *dir_name)
   /* If DIR_NAME is empty, there are no initial contents.  */
   if (dir_name)
     {
-      sprintf ((char *) result, "#%s ", dir_name);
+      result[0] = '#';
+      memcpy (result + 1, dir_name, out);
+      result[out + 1] = ' ';
       out += 2;
     }
 

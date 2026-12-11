@@ -4848,7 +4848,9 @@ write_eligible_delay (FILE *outf, const char *kind)
       fprintf (outf, "  switch (recog_memoized (insn))\n");
       fprintf (outf, "    {\n");
 
-      sprintf (str, " * %d;\n      break;", max_slots);
+      int n = snprintf (str, sizeof (str), " * %d;\n      break;", max_slots);
+      if (n < 0 || (size_t) n >= sizeof (str))
+	fatal ("delay slot expression is too long");
       for (av = attr->first_value; av; av = av->next)
 	if (av != common_av)
 	  write_attr_case (outf, attr, av, 1, "slot +=", str, 4, true_rtx);
@@ -4895,7 +4897,10 @@ write_eligible_delay (FILE *outf, const char *kind)
 	    fprintf (outf, "      switch (recog_memoized (insn))\n");
 	    fprintf (outf, "\t{\n");
 
-	    sprintf (str, "*%s_%d_%d", kind, delay->num, i / 3);
+	    int n = snprintf (str, sizeof (str), "*%s_%d_%d",
+			      kind, delay->num, i / 3);
+	    if (n < 0 || (size_t) n >= sizeof (str))
+	      fatal ("delay attribute name is too long");
 	    pstr = str;
 	    attr = find_attr (&pstr, 0);
 	    gcc_assert (attr);
