@@ -2765,6 +2765,36 @@ test_overflow ()
     }
 }
 
+/* Exercise raw references with a partial or implicit high HWI.  */
+
+static void
+test_raw_precision ()
+{
+  typedef generic_wide_int <wide_int_ref_storage <false, false> > raw_int;
+  const unsigned int precs[] = { 1, 31, 32, 63, 64, 65, 127, 128 };
+
+  for (unsigned int prec : precs)
+    {
+      HOST_WIDE_INT raw_val = (prec < HOST_BITS_PER_WIDE_INT
+			      ? HOST_WIDE_INT_1 << (prec - 1) : -1);
+      HOST_WIDE_INT canonical = (prec < HOST_BITS_PER_WIDE_INT
+				 ? -raw_val : -1);
+      raw_int raw (wi::storage_ref (&raw_val, 1, prec));
+      ASSERT_EQ (-1, raw.sign_mask ());
+      ASSERT_TRUE (wi::eq_p (raw, wi::shwi (canonical, prec)));
+      ASSERT_FALSE (wi::eq_p (raw, wi::shwi (0, prec)));
+
+      HOST_WIDE_INT zero = 0;
+      raw_int positive (wi::storage_ref (&zero, 1, prec));
+      ASSERT_EQ (0, positive.sign_mask ());
+      ASSERT_TRUE (wi::eq_p (positive, wi::shwi (0, prec)));
+    }
+
+  HOST_WIDE_INT words[] = { 0, 1 };
+  raw_int partial (wi::storage_ref (words, 2, 65));
+  ASSERT_EQ (-1, partial.sign_mask ());
+}
+
 /* Test the round_{down,up}_for_mask functions.  */
 
 static void
@@ -2821,6 +2851,7 @@ wide_int_cc_tests ()
   run_all_wide_int_tests <offset_int> ();
   run_all_wide_int_tests <widest_int> ();
   test_overflow ();
+  test_raw_precision ();
   test_round_for_mask ();
   ASSERT_EQ (wi::mask (128, false, 128),
 	     wi::shifted_mask (0, 128, false, 128));

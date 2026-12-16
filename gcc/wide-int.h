@@ -919,15 +919,16 @@ generic_wide_int <storage>::sign_mask () const
   unsigned int len = this->get_len ();
   gcc_assert (len > 0);
 
-  unsigned HOST_WIDE_INT high = this->get_val ()[len - 1];
+  unsigned HOST_WIDE_INT high
+    = static_cast<unsigned HOST_WIDE_INT> (this->get_val ()[len - 1]);
   if (!is_sign_extended)
     {
       unsigned int precision = this->get_precision ();
-      int excess = len * HOST_BITS_PER_WIDE_INT - precision;
-      if (excess > 0)
-	high <<= excess;
+      unsigned int encoded_bits = len * HOST_BITS_PER_WIDE_INT;
+      if (encoded_bits > precision)
+	high <<= encoded_bits - precision;
     }
-  return (HOST_WIDE_INT) (high) < 0 ? -1 : 0;
+  return (high >> (HOST_BITS_PER_WIDE_INT - 1)) ? -1 : 0;
 }
 
 /* Return the signed value of the least-significant explicitly-encoded
@@ -1015,9 +1016,10 @@ generic_wide_int <storage>::dump () const
   if (len * HOST_BITS_PER_WIDE_INT < precision)
     fprintf (stderr, "...,");
   for (unsigned int i = 0; i < len - 1; ++i)
-    fprintf (stderr, HOST_WIDE_INT_PRINT_HEX ",", val[len - 1 - i]);
-  fprintf (stderr, HOST_WIDE_INT_PRINT_HEX "], precision = %d\n",
-	   val[0], precision);
+    fprintf (stderr, HOST_WIDE_INT_PRINT_HEX ",",
+	     static_cast<unsigned HOST_WIDE_INT> (val[len - 1 - i]));
+  fprintf (stderr, HOST_WIDE_INT_PRINT_HEX "], precision = %u\n",
+	   static_cast<unsigned HOST_WIDE_INT> (val[0]), precision);
 }
 
 namespace wi
@@ -2271,10 +2273,10 @@ wi::eq_p (const T1 &x, const T2 &y)
       if (STATIC_CONSTANT_P (yi.val[0] == 0))
 	return xi.val[0] == 0;
       /* Otherwise flush out any excess bits first.  */
-      unsigned HOST_WIDE_INT diff = xi.val[0] ^ yi.val[0];
-      int excess = HOST_BITS_PER_WIDE_INT - precision;
-      if (excess > 0)
-	diff <<= excess;
+      unsigned HOST_WIDE_INT diff
+	= static_cast<unsigned HOST_WIDE_INT> (xi.val[0] ^ yi.val[0]);
+      if (precision < HOST_BITS_PER_WIDE_INT)
+	diff <<= HOST_BITS_PER_WIDE_INT - precision;
       return diff == 0;
     }
   return eq_p_large (xi.val, xi.len, yi.val, yi.len, precision);
@@ -3588,7 +3590,7 @@ wi::lshift (const T1 &x, const T2 &y)
     }
   else
     {
-      unsigned int shift = yi.to_uhwi ();
+      unsigned int shift = static_cast<unsigned int> (yi.to_uhwi ());
       if (result.needs_write_val_arg)
 	val = result.write_val (xi.len + shift / HOST_BITS_PER_WIDE_INT + 1);
       /* For fixed-precision integers like offset_int and widest_int,
@@ -3636,7 +3638,7 @@ wi::lrshift (const T1 &x, const T2 &y)
     }
   else
     {
-      unsigned int shift = yi.to_uhwi ();
+      unsigned int shift = static_cast<unsigned int> (yi.to_uhwi ());
       if (result.needs_write_val_arg)
 	{
 	  unsigned int est_len = xi.len;
@@ -3691,7 +3693,7 @@ wi::arshift (const T1 &x, const T2 &y)
     }
   else
     {
-      unsigned int shift = yi.to_uhwi ();
+      unsigned int shift = static_cast<unsigned int> (yi.to_uhwi ());
       if (xi.precision <= HOST_BITS_PER_WIDE_INT)
 	{
 	  val[0] = sext_hwi (xi.ulow () >> shift, xi.precision - shift);
