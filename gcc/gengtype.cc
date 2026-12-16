@@ -1650,7 +1650,6 @@ void
 oprintf (outf_p o, const char *format, ...)
 {
   char *s;
-  size_t slength;
   va_list ap;
 
   /* In plugin mode, the O could be a NULL pointer, so avoid crashing
@@ -1659,26 +1658,32 @@ oprintf (outf_p o, const char *format, ...)
     return;
 
   va_start (ap, format);
-  slength = vasprintf (&s, format, ap);
-  if (s == NULL || (int) slength < 0)
-    fatal ("out of memory");
+  int printed = vasprintf (&s, format, ap);
   va_end (ap);
-
-  if (o->bufused + slength > o->buflength)
+  if (printed < 0 || s == NULL)
+    fatal ("out of memory");
+  size_t slength = static_cast<size_t> (printed);
+  if (slength > SIZE_MAX - o->bufused)
+    fatal ("generated output too large");
+  size_t required = o->bufused + slength;
+  if (required > o->buflength)
     {
-      size_t new_len = o->buflength;
-      if (new_len == 0)
-	new_len = 1024;
-      do
+      size_t new_len = o->buflength ? o->buflength : 1024;
+      while (new_len < required)
 	{
+	  if (new_len > SIZE_MAX / 2)
+	    {
+	      new_len = required;
+	      break;
+	    }
 	  new_len *= 2;
 	}
-      while (o->bufused + slength >= new_len);
       o->buf = XRESIZEVEC (char, o->buf, new_len);
       o->buflength = new_len;
     }
-  memcpy (o->buf + o->bufused, s, slength);
-  o->bufused += slength;
+  if (slength != 0)
+    memcpy (o->buf + o->bufused, s, slength);
+  o->bufused = required;
   free (s);
 }
 
@@ -5154,11 +5159,12 @@ input_file_by_name (const char* name)
 {
   void ** slot;
   input_file* f = NULL;
-  int namlen = 0;
   if (!name)
     return NULL;
-  namlen = strlen (name);
-  f = XCNEWVAR (input_file, sizeof (input_file)+namlen+2);
+  size_t namlen = strlen (name);
+  if (namlen > SIZE_MAX - sizeof (input_file) - 2)
+    fatal ("input file name too long");
+  f = XCNEWVAR (input_file, sizeof (input_file) + namlen + 2);
   f->inpbitmap = 0;
   f->inpoutf = NULL;
   f->inpisplugin = false;
@@ -5272,7 +5278,7 @@ main (int argc, char **argv)
 	  parse_file (fname);
 	  DBGPRINTF ("parsed file #%d %s", (int) i, fname);
 	  /* Check if this is a header file generated during the build.  */
-	  int len = strlen (fname);
+	  size_t len = strlen (fname);
 	  if (len >= 5
 	      && fname[0] == '.'
 	      && IS_DIR_SEPARATOR (fname[1])
