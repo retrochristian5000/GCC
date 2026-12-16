@@ -895,28 +895,29 @@ cmp_modes (const void *a, const void *b)
   else if (m->precision < n->precision)
     return -1;
 
-  if (!m->component && !n->component)
+  if (m->component && !n->component)
+    return 1;
+  else if (!m->component && n->component)
+    return -1;
+
+  if (m->component)
     {
-      if (m->counter < n->counter)
-	return -1;
-      else
+      if (m->component->bytesize > n->component->bytesize)
 	return 1;
+      else if (m->component->bytesize < n->component->bytesize)
+	return -1;
+
+      if (m->component->precision > n->component->precision)
+	return 1;
+      else if (m->component->precision < n->component->precision)
+	return -1;
     }
-
-  if (m->component->bytesize > n->component->bytesize)
-    return 1;
-  else if (m->component->bytesize < n->component->bytesize)
-    return -1;
-
-  if (m->component->precision > n->component->precision)
-    return 1;
-  else if (m->component->precision < n->component->precision)
-    return -1;
 
   if (m->counter < n->counter)
     return -1;
-  else
+  else if (m->counter > n->counter)
     return 1;
+  return 0;
 }
 
 static void
@@ -964,6 +965,16 @@ calc_wider_mode (void)
 	    sortbuf[i] = m;
 
 	  (qsort) (sortbuf, i, sizeof (struct mode_data *), cmp_modes);
+
+#if CHECKING_P
+	  for (j = 0; j < i; j++)
+	    {
+	      gcc_checking_assert (cmp_modes (&sortbuf[j], &sortbuf[j]) == 0);
+	      if (j > 0)
+		gcc_checking_assert (cmp_modes (&sortbuf[j - 1],
+						&sortbuf[j]) <= 0);
+	    }
+#endif
 
 	  sortbuf[i] = 0;
 	  for (j = 0; j < i; j++)
