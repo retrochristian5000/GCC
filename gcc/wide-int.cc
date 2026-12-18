@@ -2842,6 +2842,72 @@ test_round_for_mask ()
 				       wi::shwi (0xabc, prec)));
 }
 
+/* Check that copies have their own storage, including when assignment
+   changes between inline and allocated limbs.  */
+
+template <typename T>
+static void
+test_storage_copies (const T &small, const T &large)
+{
+  T copy (large);
+  ASSERT_EQ (large.get_precision (), copy.get_precision ());
+  ASSERT_EQ (large.get_len (), copy.get_len ());
+  ASSERT_TRUE (large.get_val () != copy.get_val ());
+  for (unsigned int i = 0; i < large.get_len (); ++i)
+    ASSERT_EQ (large.get_val ()[i], copy.get_val ()[i]);
+
+  T assigned (small);
+  assigned = large;
+  ASSERT_EQ (large.get_precision (), assigned.get_precision ());
+  ASSERT_EQ (large.get_len (), assigned.get_len ());
+  ASSERT_TRUE (large.get_val () != assigned.get_val ());
+  T &alias = assigned;
+  assigned = alias;
+  for (unsigned int i = 0; i < large.get_len (); ++i)
+    ASSERT_EQ (large.get_val ()[i], assigned.get_val ()[i]);
+
+  assigned = small;
+  ASSERT_EQ (small.get_precision (), assigned.get_precision ());
+  ASSERT_EQ (1U, assigned.get_len ());
+  ASSERT_EQ (small.get_val ()[0], assigned.get_val ()[0]);
+  alias = assigned;
+  ASSERT_EQ (small.get_val ()[0], assigned.get_val ()[0]);
+}
+
+static void
+test_storage_copies ()
+{
+  const unsigned int n = WIDE_INT_MAX_INL_ELTS + 1;
+  const unsigned int prec = n * HOST_BITS_PER_WIDE_INT;
+  wide_int blank;
+  wide_int blank_copy (blank);
+  ASSERT_EQ (0U, blank_copy.get_len ());
+  wide_int large = wide_int::create (prec);
+  ASSERT_EQ (0U, large.get_len ());
+  HOST_WIDE_INT *v = large.write_val (n);
+  for (unsigned int i = 0; i < n; ++i)
+    v[i] = i + 1;
+  large.set_len (n, true);
+  wide_int small = wide_int::create (HOST_BITS_PER_WIDE_INT);
+  small.write_val (1)[0] = 11;
+  small.set_len (1, true);
+  test_storage_copies (small, large);
+
+  widest_int large_fixed;
+  v = large_fixed.write_val (n);
+  for (unsigned int i = 0; i < n; ++i)
+    v[i] = i + 1;
+  large_fixed.set_len (n);
+  widest_int small_fixed;
+  small_fixed.write_val (1)[0] = 11;
+  small_fixed.set_len (1);
+  test_storage_copies (small_fixed, large_fixed);
+
+  widest_int copied_inline (small_fixed);
+  copied_inline.set_len (1);
+  ASSERT_EQ (11, copied_inline.get_val ()[0]);
+}
+
 /* Run all of the selftests within this file, for all value types.  */
 
 void
@@ -2853,6 +2919,7 @@ wide_int_cc_tests ()
   test_overflow ();
   test_raw_precision ();
   test_round_for_mask ();
+  test_storage_copies ();
   ASSERT_EQ (wi::mask (128, false, 128),
 	     wi::shifted_mask (0, 128, false, 128));
   ASSERT_EQ (wi::mask (128, true, 128),

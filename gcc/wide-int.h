@@ -1135,6 +1135,8 @@ private:
   unsigned int len;
   unsigned int precision;
 
+  void copy_value (const wide_int_storage &);
+
 public:
   wide_int_storage ();
   template <typename T>
@@ -1176,7 +1178,7 @@ namespace wi
   };
 }
 
-inline wide_int_storage::wide_int_storage () : precision (0) {}
+inline wide_int_storage::wide_int_storage () : len (0), precision (0) {}
 
 /* Initialize the storage from integer X, in its natural precision.
    Note that we do not allow integers with host-dependent precision
@@ -1196,13 +1198,24 @@ inline wide_int_storage::wide_int_storage (const T &x)
 }
 
 inline wide_int_storage::wide_int_storage (const wide_int_storage &x)
+  : len (x.len), precision (x.precision)
 {
-  memcpy (this, &x, sizeof (wide_int_storage));
-  if (UNLIKELY (x.precision > WIDE_INT_MAX_INL_PRECISION))
+  copy_value (x);
+}
+
+/* Copy the live limbs of X into storage that does not own a buffer.  */
+inline void
+wide_int_storage::copy_value (const wide_int_storage &x)
+{
+  if (UNLIKELY (precision > WIDE_INT_MAX_INL_PRECISION))
     {
       u.valp = XNEWVEC (HOST_WIDE_INT, CEIL (precision, HOST_BITS_PER_WIDE_INT));
-      memcpy (u.valp, x.u.valp, len * sizeof (HOST_WIDE_INT));
+      if (len)
+	memcpy (u.valp, x.u.valp, len * sizeof (HOST_WIDE_INT));
     }
+  else
+    for (unsigned int i = 0; i < len; ++i)
+      u.val[i] = x.u.val[i];
 }
 
 inline wide_int_storage::~wide_int_storage ()
@@ -1214,18 +1227,13 @@ inline wide_int_storage::~wide_int_storage ()
 inline wide_int_storage&
 wide_int_storage::operator = (const wide_int_storage &x)
 {
+  if (this == &x)
+    return *this;
   if (UNLIKELY (precision > WIDE_INT_MAX_INL_PRECISION))
-    {
-      if (this == &x)
-	return *this;
-      XDELETEVEC (u.valp);
-    }
-  memcpy (this, &x, sizeof (wide_int_storage));
-  if (UNLIKELY (x.precision > WIDE_INT_MAX_INL_PRECISION))
-    {
-      u.valp = XNEWVEC (HOST_WIDE_INT, CEIL (x.precision, HOST_BITS_PER_WIDE_INT));
-      memcpy (u.valp, x.u.valp, len * sizeof (HOST_WIDE_INT));
-    }
+    XDELETEVEC (u.valp);
+  len = x.len;
+  precision = x.precision;
+  copy_value (x);
   return *this;
 }
 
@@ -1497,6 +1505,8 @@ private:
   } GTY((skip)) u;
   unsigned int len;
 
+  void copy_value (const widest_int_storage &);
+
 public:
   widest_int_storage ();
   widest_int_storage (const widest_int_storage &);
@@ -1553,13 +1563,22 @@ inline widest_int_storage <N>::widest_int_storage (const T &x) : len (0)
 template <int N>
 inline
 widest_int_storage <N>::widest_int_storage (const widest_int_storage &x)
+  : len (0)
 {
-  memcpy (this, &x, sizeof (widest_int_storage));
+  copy_value (x);
+}
+
+/* Copy the live limbs of X, preserving write_val's checking sentinel.  */
+template <int N>
+inline void
+widest_int_storage <N>::copy_value (const widest_int_storage &x)
+{
+  write_val (x.len);
   if (UNLIKELY (len > WIDE_INT_MAX_INL_ELTS))
-    {
-      u.valp = XNEWVEC (HOST_WIDE_INT, len);
-      memcpy (u.valp, x.u.valp, len * sizeof (HOST_WIDE_INT));
-    }
+    memcpy (u.valp, x.u.valp, len * sizeof (HOST_WIDE_INT));
+  else
+    for (unsigned int i = 0; i < len; ++i)
+      u.val[i] = x.u.val[i];
 }
 
 template <int N>
@@ -1573,18 +1592,8 @@ template <int N>
 inline widest_int_storage <N>&
 widest_int_storage <N>::operator = (const widest_int_storage &x)
 {
-  if (UNLIKELY (len > WIDE_INT_MAX_INL_ELTS))
-    {
-      if (this == &x)
-	return *this;
-      XDELETEVEC (u.valp);
-    }
-  memcpy (this, &x, sizeof (widest_int_storage));
-  if (UNLIKELY (len > WIDE_INT_MAX_INL_ELTS))
-    {
-      u.valp = XNEWVEC (HOST_WIDE_INT, len);
-      memcpy (u.valp, x.u.valp, len * sizeof (HOST_WIDE_INT));
-    }
+  if (this != &x)
+    copy_value (x);
   return *this;
 }
 
