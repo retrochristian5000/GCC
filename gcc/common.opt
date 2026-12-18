@@ -409,6 +409,10 @@ Driver Alias(static)
 -symbolic
 Driver Alias(symbolic)
 
+-target=
+Driver JoinedOrMissing
+Require that the requested triple match the configured compiler target.
+
 -target-help
 Common Driver
 Display target specific command line options (including assembler and linker options).

@@ -75,6 +75,38 @@ if { [check_profiling_available "-fprofile-arcs"] } {
     check_for_all_options c {--coverage} {-fprofile-arcs -ftest-coverage} {} {-lgcov}
 }
 
+# A matching target check must not change the driver's response, and an
+# early query must not bypass validation of a mismatched or empty target.
+set driver_target [string trim [gcc_target_compile "" "" "none" \
+				       {additional_flags=-dumpmachine}]]
+if {[regexp {^[[:alnum:]_.+-]+$} $driver_target]} {
+    set out [gcc_target_compile "" "" "none" \
+		 [list "additional_flags=--target=$driver_target -dumpmachine"]]
+    if {[string trim $out] eq $driver_target} {
+	pass "compiler driver --target accepts its configured target"
+    } else {
+	fail "compiler driver --target accepts its configured target"
+    }
+    foreach flags {{--target=whp-invalid-target -dumpmachine}
+		   {-dumpmachine --target=whp-invalid-target}} {
+	set out [gcc_target_compile "" "" "none" [list "additional_flags=$flags"]]
+	if {[string match "*requested target*does not match*this GCC*" $out]} {
+	    pass "compiler driver rejects target mismatch ($flags)"
+	} else {
+	    fail "compiler driver rejects target mismatch ($flags)"
+	}
+    }
+    set out [gcc_target_compile "" "" "none" \
+		 [list "additional_flags=-dumpmachine --target="]]
+    if {[string match "*missing target triple*" $out]} {
+	pass "compiler driver rejects empty --target"
+    } else {
+	fail "compiler driver rejects empty --target"
+    }
+} else {
+    unresolved "compiler driver --target (-dumpmachine failed)"
+}
+
 proc get_dump_flags {} {
     set res [list]
 

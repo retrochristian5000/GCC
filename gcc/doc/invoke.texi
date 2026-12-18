@@ -802,7 +802,7 @@ Objective-C and Objective-C++ Dialects}.
 --include-with-prefix=@var{prefix}  --include-with-prefix-after=@var{prefix}
 --include-with-prefix-before=@var{prefix}
 --no-canonical-prefixes  --no-standard-includes
---prefix=@var{prefix}  --sysroot=@var{dir}}
+--prefix=@var{prefix}  --sysroot=@var{dir}  --target=@var{triple}}
 
 @item Code Generation Options
 @xref{Code Gen Options,,Options for Code Generation Conventions}.
@@ -19163,6 +19163,14 @@ or @samp{/./}, or make the path absolute when generating a relative
 prefix.
 
 @opindex sysroot
+@opindex target
+@item --target=@var{triple}
+Require the named target.  GCC accepts the target printed by
+@option{-dumpmachine} or its canonical GNU configuration triple.
+This option does not retarget the compiler or change its ABI, sysroot,
+or multilib selection.  To generate code for a different target, invoke
+a GCC configured for that target.
+
 @item --sysroot=@var{dir}
 @itemx --sysroot @var{dir}
 Use @var{dir} as the logical root directory for headers and libraries.

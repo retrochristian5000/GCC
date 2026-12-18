@@ -3807,6 +3807,7 @@ display_help (void)
 
   fputs (_("  -pass-exit-codes         Exit with highest error code from a phase.\n"), stdout);
   fputs (_("  --help                   Display this information.\n"), stdout);
+  fputs (_("  --target=<triple>        Require the configured compiler target.\n"), stdout);
   fputs (_("  --target-help            Display target specific command line options "
 	   "(including assembler and linker options).\n"), stdout);
   fputs (_("  --help={common|optimizers|params|target|warnings|[^]{joined|separate|undocumented}}[,...].\n"), stdout);
@@ -4629,6 +4630,11 @@ driver_handle_option (struct gcc_options *opts,
       validated = true;
       break;
 
+    case OPT__target_:
+      /* Checked before any driver queries can return early.  */
+      do_save = false;
+      break;
+
     case OPT__sysroot_:
       target_system_root = arg;
       target_system_root_changed = 1;
@@ -4876,16 +4882,25 @@ process_command (unsigned int decoded_options_count,
 	}
     }
 
-  /* Handle any -no-canonical-prefixes flag early, to assign the function
-     that builds relative prefixes.  This function creates default search
-     paths that are needed later in normal option handling.  */
+  /* Select the prefix resolver before building search paths.  Also
+     validate --target before an option such as -dumpmachine can exit.  */
 
   for (j = 1; j < decoded_options_count; j++)
     {
       if (decoded_options[j].opt_index == OPT_no_canonical_prefixes)
+	get_relative_prefix = make_relative_prefix_ignore_links;
+      else if (decoded_options[j].opt_index == OPT__target_)
 	{
-	  get_relative_prefix = make_relative_prefix_ignore_links;
-	  break;
+	  const char *arg = decoded_options[j].arg;
+	  if (!arg || !*arg)
+	    fatal_error (input_location,
+			 "missing target triple after %<--target=%>");
+	  if (strcmp (arg, spec_machine) != 0
+	      && strcmp (arg, CONFIGURED_TARGET_MACHINE) != 0)
+	    fatal_error (input_location,
+			 "requested target %qs does not match this GCC (%qs); "
+			 "use a GCC configured for the requested target",
+			 arg, spec_machine);
 	}
     }
   if (! get_relative_prefix)
