@@ -305,7 +305,7 @@ deps_add_default_target (class mkdeps *d, const char *tgt)
    used to associate the structured dependency information with that rule as
    needed.  */
 void
-fdeps_add_target (struct mkdeps *d, const char *o, bool is_primary)
+fdeps_add_target (class mkdeps *d, const char *o, bool is_primary)
 {
   o = apply_vpath (d, o);
   if (is_primary)
@@ -360,7 +360,7 @@ deps_add_vpath (class mkdeps *d, const char *vpath)
    name.   */
 
 void
-deps_add_module_target (struct mkdeps *d, const char *m,
+deps_add_module_target (class mkdeps *d, const char *m,
 			const char *cmi, bool is_header_unit, bool is_exported)
 {
   gcc_assert (!d->module_name);
@@ -374,7 +374,7 @@ deps_add_module_target (struct mkdeps *d, const char *m,
 /* Add a new module dependency.  M is the module name.  */
 
 void
-deps_add_module_dep (struct mkdeps *d, const char *m)
+deps_add_module_dep (class mkdeps *d, const char *m)
 {
   d->modules.push (xstrdup (m));
 }
@@ -587,7 +587,7 @@ p1689r5_write_vec (const mkdeps::vec<const char *> &vec, FILE *fp)
   TODO: move `json.h` to libiberty.  */
 
 void
-deps_write_p1689r5 (const struct mkdeps *d, FILE *fp)
+deps_write_p1689r5 (const class mkdeps *d, FILE *fp)
 {
   fputs ("{\n", fp);
 
