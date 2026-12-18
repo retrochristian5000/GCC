@@ -7203,7 +7203,7 @@ lang_tree_files=
 # `language' must be a single word so is spelled singularly.
 all_languages=
 all_compilers=
-all_outputs='Makefile'
+all_outputs=
 # List of language configure and makefile fragments.
 all_lang_configurefrags=
 all_lang_makefrags=
@@ -7994,6 +7994,8 @@ AC_MSG_RESULT($fhardened_support)
 
 # Create the Makefile
 # and configure language subdirectories
+# Use the source template even if a stale Makefile.in is in the build tree.
+AC_CONFIG_FILES([Makefile:$srcdir/Makefile.in])
 AC_CONFIG_FILES($all_outputs)
 
 AC_CONFIG_COMMANDS([default],

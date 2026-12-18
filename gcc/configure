@@ -34221,7 +34221,7 @@ lang_tree_files=
 # `language' must be a single word so is spelled singularly.
 all_languages=
 all_compilers=
-all_outputs='Makefile'
+all_outputs=
 # List of language configure and makefile fragments.
 all_lang_configurefrags=
 all_lang_makefrags=
@@ -35568,6 +35568,9 @@ $as_echo "$fhardened_support" >&6; }
 
 # Create the Makefile
 # and configure language subdirectories
+# Use the source template even if a stale Makefile.in is in the build tree.
+ac_config_files="$ac_config_files Makefile:$srcdir/Makefile.in"
+
 ac_config_files="$ac_config_files $all_outputs"
 
 
@@ -36300,6 +36303,7 @@ do
     "nm") CONFIG_FILES="$CONFIG_FILES nm:exec-tool.in" ;;
     "dsymutil") CONFIG_FILES="$CONFIG_FILES dsymutil:exec-tool.in" ;;
     "clearcap.map") CONFIG_LINKS="$CONFIG_LINKS clearcap.map:${srcdir}/config/sol2-clearcap.map" ;;
+    "Makefile") CONFIG_FILES="$CONFIG_FILES Makefile:$srcdir/Makefile.in" ;;
     "$all_outputs") CONFIG_FILES="$CONFIG_FILES $all_outputs" ;;
     "default") CONFIG_COMMANDS="$CONFIG_COMMANDS default" ;;
 

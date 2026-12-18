@@ -4476,7 +4476,8 @@ case "$target" in
 esac
 AC_SUBST(compare_exclusions)
 
-AC_CONFIG_FILES([Makefile],
+# Use the source template even if a stale Makefile.in is in the build tree.
+AC_CONFIG_FILES([Makefile:$srcdir/Makefile.in],
   [sed "$extrasub_build" Makefile |
    sed "$extrasub_host" |
    sed "$extrasub_target" > mf$$
