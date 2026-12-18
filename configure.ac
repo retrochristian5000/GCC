@@ -1683,6 +1683,16 @@ fi
 gmpinc=
 have_gmp=no
 
+# Resolve user-supplied math directories in the top-level build directory.
+# GCC and other subconfigures consume these flags from a different directory.
+gcc_math_abspath ()
+{
+  case "$1" in
+    '' | [[\\/]]* | [[A-Za-z]]:[[\\/]]*) AS_ECHO(["$1"]) ;;
+    *) AS_ECHO(["$ac_pwd/$1"]) ;;
+  esac
+}
+
 # Specify a location for mpc
 # check for this first so it ends up on the link line before mpfr.
 AC_ARG_WITH(mpc,
@@ -1696,6 +1706,10 @@ AC_ARG_WITH(mpc-include,
 AC_ARG_WITH(mpc-lib,
 [AS_HELP_STRING([--with-mpc-lib=PATH],
 		[specify directory for the installed MPC library])])
+
+with_mpc=$(gcc_math_abspath "$with_mpc")
+with_mpc_include=$(gcc_math_abspath "$with_mpc_include")
+with_mpc_lib=$(gcc_math_abspath "$with_mpc_lib")
 
 if test "x$with_mpc" != x; then
   gmplibs="-L$with_mpc/lib $gmplibs"
@@ -1730,6 +1744,10 @@ AC_ARG_WITH(mpfr-include,
 AC_ARG_WITH(mpfr-lib,
 [AS_HELP_STRING([--with-mpfr-lib=PATH],
 		[specify directory for the installed MPFR library])])
+
+with_mpfr=$(gcc_math_abspath "$with_mpfr")
+with_mpfr_include=$(gcc_math_abspath "$with_mpfr_include")
+with_mpfr_lib=$(gcc_math_abspath "$with_mpfr_lib")
 
 if test "x$with_mpfr" != x; then
   gmplibs="-L$with_mpfr/lib $gmplibs"
@@ -1770,6 +1788,10 @@ AC_ARG_WITH(gmp-lib,
 [AS_HELP_STRING([--with-gmp-lib=PATH],
 		[specify directory for the installed GMP library])])
 
+
+with_gmp=$(gcc_math_abspath "$with_gmp")
+with_gmp_include=$(gcc_math_abspath "$with_gmp_include")
+with_gmp_lib=$(gcc_math_abspath "$with_gmp_lib")
 
 if test "x$with_gmp" != x; then
   gmplibs="-L$with_gmp/lib $gmplibs"
@@ -3702,6 +3724,20 @@ changequote(,)
       ;;
     esac
 changequote([,])
+
+    # Subconfigures must see math paths relative to the original build
+    # directory too, including when they build another math library in-tree.
+    case $ac_arg in
+    --with-gmp=* | --with-mpfr=* | --with-mpc=* | \
+    --with-gmp-include=* | --with-gmp_include=* | \
+    --with-gmp-lib=* | --with-gmp_lib=* | \
+    --with-mpfr-include=* | --with-mpfr_include=* | \
+    --with-mpfr-lib=* | --with-mpfr_lib=* | \
+    --with-mpc-include=* | --with-mpc_include=* | \
+    --with-mpc-lib=* | --with-mpc_lib=*)
+      ac_arg="${ac_arg%%=*}=$(gcc_math_abspath "${ac_arg#*=}")"
+      ;;
+    esac
 
     case $lib in
     mpc | mpfr | gmp | isl)

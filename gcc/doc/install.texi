@@ -2571,7 +2571,9 @@ can explicitly specify the directory where they are installed
 @option{--with-mpc-lib=@/@var{mpcinstalldir}/lib} and
 @option{--with-mpc-include=@/@var{mpcinstalldir}/include}.  If these
 shorthand assumptions are not correct, you can use the explicit
-include and lib options directly.  You might also need to ensure the
+include and lib options directly.  Relative paths are interpreted from
+the directory where the top-level @command{configure} was run.
+You might also need to ensure the
 shared libraries can be found by the dynamic linker when building and
 using GCC, for example by setting the runtime shared library path
 variable (@env{LD_LIBRARY_PATH} on GNU/Linux and Solaris systems).
