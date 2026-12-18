@@ -837,8 +837,11 @@ COLLECT2 = @collect2@
 # Program to convert libraries.
 LIBCONVERT =
 
-# Control whether header files are installed.
-INSTALL_HEADERS=install-headers install-mkheaders
+# Always install GCC's own headers, even without the system header fixer.
+INSTALL_HEADERS = install-headers
+ifneq ($(STMP_FIXINC),)
+INSTALL_HEADERS += install-mkheaders
+endif
 
 # Control whether Info documentation is built and installed.
 BUILD_INFO = @BUILD_INFO@
