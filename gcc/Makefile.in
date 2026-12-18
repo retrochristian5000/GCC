@@ -2722,23 +2722,28 @@ s-options: $(ALL_OPT_FILES) $(ALL_OPT_URL_FILES) Makefile $(srcdir)/opt-gather.a
 	$(SHELL) $(srcdir)/../move-if-change tmp-optionlist optionlist
 	$(STAMP) s-options
 
+# A failed generator must not leave a newer, incomplete make target.
+# Publish each source only after its generator exits successfully.
 options.cc: optionlist $(srcdir)/opt-functions.awk $(srcdir)/opt-read.awk \
     $(srcdir)/optc-gen.awk
 	$(AWK) -f $(srcdir)/opt-functions.awk -f $(srcdir)/opt-read.awk \
 	       -f $(srcdir)/optc-gen.awk \
-	       -v header_name="config.h system.h coretypes.h options.h tm.h" < $< > $@
+	       -v header_name="config.h system.h coretypes.h options.h tm.h" < $< > $@.tmp
+	mv -f $@.tmp $@
 
 options-save.cc: optionlist $(srcdir)/opt-functions.awk $(srcdir)/opt-read.awk \
     $(srcdir)/optc-save-gen.awk
 	$(AWK) -f $(srcdir)/opt-functions.awk -f $(srcdir)/opt-read.awk \
 	       -f $(srcdir)/optc-save-gen.awk \
-	       -v header_name="config.h system.h coretypes.h tm.h" < $< > $@
+	       -v header_name="config.h system.h coretypes.h tm.h" < $< > $@.tmp
+	mv -f $@.tmp $@
 
 options-urls.cc: optionlist $(srcdir)/opt-functions.awk $(srcdir)/opt-read.awk \
     $(srcdir)/options-urls-cc-gen.awk
 	$(AWK) -f $(srcdir)/opt-functions.awk -f $(srcdir)/opt-read.awk \
 	       -f $(srcdir)/options-urls-cc-gen.awk \
-	       -v header_name="config.h system.h coretypes.h tm.h" < $< > $@
+	       -v header_name="config.h system.h coretypes.h tm.h" < $< > $@.tmp
+	mv -f $@.tmp $@
 
 options.h: s-options-h ; @true
 s-options-h: optionlist $(srcdir)/opt-functions.awk $(srcdir)/opt-read.awk \
@@ -2772,7 +2777,8 @@ CFLAGS-analyzer/engine.o += $(ZLIBINC)
 pass-instances.def: $(srcdir)/passes.def $(PASSES_EXTRA) \
 		    $(srcdir)/gen-pass-instances.awk
 	$(AWK) -f $(srcdir)/gen-pass-instances.awk \
-	  $(srcdir)/passes.def $(PASSES_EXTRA) > pass-instances.def
+	  $(srcdir)/passes.def $(PASSES_EXTRA) > $@.tmp
+	mv -f $@.tmp $@
 
 $(out_object_file): $(out_file)
 	$(COMPILE) $<
