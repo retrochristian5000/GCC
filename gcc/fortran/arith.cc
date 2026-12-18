@@ -1235,6 +1235,18 @@ compare_real (gfc_expr *op1, gfc_expr *op2, gfc_intrinsic_op op)
   return rc;
 }
 
+/* Check complex equality without passing NaN components to mpc_cmp.  */
+
+static bool
+compare_complex (gfc_expr *op1, gfc_expr *op2)
+{
+  mpc_srcptr x = op1->value.complex;
+  mpc_srcptr y = op2->value.complex;
+  return (mpfr_equal_p (mpc_realref (x), mpc_realref (y))
+	  && mpfr_equal_p (mpc_imagref (x), mpc_imagref (y)));
+}
+
+
 /* Comparison operators.  Assumes that the two expression nodes
    contain two constants of the same type. The op argument is
    needed to handle NaN correctly.  */
@@ -1266,7 +1278,7 @@ gfc_compare_expr (gfc_expr *op1, gfc_expr *op2, gfc_intrinsic_op op)
 
     case BT_COMPLEX:
       gcc_assert (op == INTRINSIC_EQ);
-      rc = mpc_cmp (op1->value.complex, op2->value.complex);
+      rc = !compare_complex (op1, op2);
       break;
 
     default:
@@ -1274,16 +1286,6 @@ gfc_compare_expr (gfc_expr *op1, gfc_expr *op2, gfc_intrinsic_op op)
     }
 
   return rc;
-}
-
-
-/* Compare a pair of complex numbers.  Naturally, this is only for
-   equality and inequality.  */
-
-static int
-compare_complex (gfc_expr *op1, gfc_expr *op2)
-{
-  return mpc_cmp (op1->value.complex, op2->value.complex) == 0;
 }
 
 
