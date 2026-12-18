@@ -66,9 +66,17 @@ extern "C" {
      of -Wall but undocumented, and much fussier than I'd want to inflict
      on users of libgdiagnostics.  */
 
+/* Clang supports the printf format attribute, but not GNU's format kind.  */
+#ifdef __clang__
+# define LIBGDIAGNOSTICS_PRINTF_STYLE __printf__
+#else
+# define LIBGDIAGNOSTICS_PRINTF_STYLE __gnu_printf__
+#endif
+
 #define LIBGDIAGNOSTICS_PARAM_PRINTF_FORMAT_STRING(FMT_ARG_NUM, ARGS_ARG_NUM) \
   LIBGDIAGNOSTICS_PARAM_MUST_BE_NON_NULL (FMT_ARG_NUM) \
-  LIBGDIAGNOSTICS_PARAM_FORMAT_STRING(gnu_printf, FMT_ARG_NUM, ARGS_ARG_NUM)
+  LIBGDIAGNOSTICS_PARAM_FORMAT_STRING (LIBGDIAGNOSTICS_PRINTF_STYLE, \
+                                      FMT_ARG_NUM, ARGS_ARG_NUM)
 
 /**********************************************************************
  Data structures and types.
