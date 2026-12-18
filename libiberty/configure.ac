@@ -180,8 +180,27 @@ if test -n "$PLUGIN_OPTION"; then
 fi
 
 ACX_PROG_CC_WARNING_OPTS([-W -Wall -Wwrite-strings -Wc++-compat \
-			  -Wstrict-prototypes \
-			  -Wshadow=local], [ac_libiberty_warn_cflags])
+			  -Wstrict-prototypes], [ac_libiberty_warn_cflags])
+
+# GCC provides a local-only mode.  Clang diagnoses the unknown spelling
+# without failing the compilation, so require a warning-free probe and
+# fall back to its broader -Wshadow where necessary.
+AC_CACHE_CHECK([for a usable shadow warning option],
+  [ac_cv_libiberty_shadow_warning],
+  [libiberty_save_CFLAGS="$CFLAGS"
+   libiberty_save_c_werror_flag="$ac_c_werror_flag"
+   AC_LANG_WERROR
+   ac_cv_libiberty_shadow_warning=no
+   for libiberty_shadow_flag in -Wshadow=local -Wshadow; do
+     CFLAGS="$libiberty_shadow_flag"
+     AC_COMPILE_IFELSE([AC_LANG_PROGRAM([], [])],
+       [ac_cv_libiberty_shadow_warning=$libiberty_shadow_flag; break])
+   done
+   CFLAGS="$libiberty_save_CFLAGS"
+   ac_c_werror_flag="$libiberty_save_c_werror_flag"])
+if test "$ac_cv_libiberty_shadow_warning" != no; then
+  ac_libiberty_warn_cflags="$ac_libiberty_warn_cflags${ac_libiberty_warn_cflags:+ }$ac_cv_libiberty_shadow_warning"
+fi
 ACX_PROG_CC_WARNING_ALMOST_PEDANTIC([], [ac_libiberty_warn_cflags])
 
 AC_PROG_CC_C_O

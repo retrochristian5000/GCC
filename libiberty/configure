@@ -619,6 +619,7 @@ ac_includes_default="\
 # include <unistd.h>
 #endif"
 
+ac_c_werror_flag=
 ac_header_list=
 ac_subst_vars='LTLIBOBJS
 INSTALL_DEST
@@ -4877,8 +4878,7 @@ ac_compiler_gnu=$ac_cv_c_compiler_gnu
 ac_libiberty_warn_cflags=
 save_CFLAGS="$CFLAGS"
 for real_option in -W -Wall -Wwrite-strings -Wc++-compat \
-			  -Wstrict-prototypes \
-			  -Wshadow=local; do
+			  -Wstrict-prototypes; do
   # Do the check with the no- prefix removed since gcc silently
   # accepts any -Wno-* option on purpose
   case $real_option in
@@ -4927,6 +4927,46 @@ ac_link='$CC -o conftest$ac_exeext $CFLAGS $CPPFLAGS $LDFLAGS conftest.$ac_ext $
 ac_compiler_gnu=$ac_cv_c_compiler_gnu
 
 
+
+# GCC provides a local-only mode.  Clang diagnoses the unknown spelling
+# without failing the compilation, so require a warning-free probe and
+# fall back to its broader -Wshadow where necessary.
+{ $as_echo "$as_me:${as_lineno-$LINENO}: checking for a usable shadow warning option" >&5
+$as_echo_n "checking for a usable shadow warning option... " >&6; }
+if ${ac_cv_libiberty_shadow_warning+:} false; then :
+  $as_echo_n "(cached) " >&6
+else
+  libiberty_save_CFLAGS="$CFLAGS"
+   libiberty_save_c_werror_flag="$ac_c_werror_flag"
+
+ac_c_werror_flag=yes
+   ac_cv_libiberty_shadow_warning=no
+   for libiberty_shadow_flag in -Wshadow=local -Wshadow; do
+     CFLAGS="$libiberty_shadow_flag"
+     cat confdefs.h - <<_ACEOF >conftest.$ac_ext
+/* end confdefs.h.  */
+
+int
+main ()
+{
+
+  ;
+  return 0;
+}
+_ACEOF
+if ac_fn_c_try_compile "$LINENO"; then :
+  ac_cv_libiberty_shadow_warning=$libiberty_shadow_flag; break
+fi
+rm -f core conftest.err conftest.$ac_objext conftest.$ac_ext
+   done
+   CFLAGS="$libiberty_save_CFLAGS"
+   ac_c_werror_flag="$libiberty_save_c_werror_flag"
+fi
+{ $as_echo "$as_me:${as_lineno-$LINENO}: result: $ac_cv_libiberty_shadow_warning" >&5
+$as_echo "$ac_cv_libiberty_shadow_warning" >&6; }
+if test "$ac_cv_libiberty_shadow_warning" != no; then
+  ac_libiberty_warn_cflags="$ac_libiberty_warn_cflags${ac_libiberty_warn_cflags:+ }$ac_cv_libiberty_shadow_warning"
+fi
 ac_ext=c
 ac_cpp='$CPP $CPPFLAGS'
 ac_compile='$CC -c $CFLAGS $CPPFLAGS conftest.$ac_ext >&5'
