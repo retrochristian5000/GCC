@@ -1865,6 +1865,42 @@ if test "x$require_gmp" = xyes && test "x$have_gmp" = xno; then
     LIBS="$saved_LIBS"
   fi
 
+  # GCC enables additional folding routines based on mpfr.h, not the
+  # library version.  Catch newer headers paired with an older library
+  # here instead of letting the compiler fail to link later.
+  if test "x$require_mpc" = xyes && test x"$have_gmp" = xyes; then
+    saved_LIBS="$LIBS"
+    LIBS="$LIBS $gmplibs"
+    AC_MSG_CHECKING([whether the MPFR library supports the APIs selected by mpfr.h])
+    AC_LINK_IFELSE([AC_LANG_PROGRAM([[#include <mpfr.h>]], [[
+    #if MPFR_VERSION >= MPFR_VERSION_NUM(4,2,0)
+    mpfr_t x;
+    mpfr_init_set_ui (x, 1, MPFR_RNDN);
+    mpfr_acospi (x, x, MPFR_RNDN);
+    mpfr_asinpi (x, x, MPFR_RNDN);
+    mpfr_atanpi (x, x, MPFR_RNDN);
+    mpfr_atan2pi (x, x, x, MPFR_RNDN);
+    mpfr_cospi (x, x, MPFR_RNDN);
+    mpfr_sinpi (x, x, MPFR_RNDN);
+    mpfr_tanpi (x, x, MPFR_RNDN);
+    mpfr_acosu (x, x, 360, MPFR_RNDN);
+    mpfr_asinu (x, x, 360, MPFR_RNDN);
+    mpfr_atanu (x, x, 360, MPFR_RNDN);
+    mpfr_atan2u (x, x, x, 360, MPFR_RNDN);
+    mpfr_cosu (x, x, 360, MPFR_RNDN);
+    mpfr_sinu (x, x, 360, MPFR_RNDN);
+    mpfr_tanu (x, x, 360, MPFR_RNDN);
+    mpfr_clear (x);
+    #endif
+    ]])], [AC_MSG_RESULT([yes])],
+     [AC_MSG_RESULT([no])
+      AC_MSG_ERROR([MPFR headers and library are incompatible.
+The selected mpfr.h enables functions that are missing from the linked MPFR
+library.  Use matching --with-mpfr-include and --with-mpfr-lib paths,
+or use --with-mpfr to select a matching installation.])])
+    LIBS="$saved_LIBS"
+  fi
+
   # Now check the MPC library
   if test "x$require_mpc" = xyes && test x"$have_gmp" = xyes; then
     saved_LIBS="$LIBS"
