@@ -1879,7 +1879,7 @@ usable_polymorphic_info_p (cgraph_indirect_call_info *ii)
   return pii && pii->usable_p ();
 }
 
-class GTY((chain_next ("%h.next_caller"), chain_prev ("%h.prev_caller"),
+struct GTY((chain_next ("%h.next_caller"), chain_prev ("%h.prev_caller"),
 	   for_user)) cgraph_edge
 {
 public:
