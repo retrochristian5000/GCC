@@ -7718,8 +7718,17 @@ AC_CACHE_CHECK([for -fno-PIE option],
      [gcc_cv_c_no_fpie=no])
    CXXFLAGS="$saved_CXXFLAGS"])
 
-# Check if -no-pie works.
-AC_CACHE_CHECK([for -no-pie option],
+# Modern Darwin links executables as PIE by default.  Do not pass the
+# GNU driver options on this host: Clang diagnoses them as unused and
+# a redundant executable-only linker option also affects shared links.
+case $host in
+  *-*-darwin2[[0-9]]*)
+    ld_host_pie_default=yes
+    ;;
+  *)
+    ld_host_pie_default=no
+    # Check if -no-pie works.
+    AC_CACHE_CHECK([for -no-pie option],
   [gcc_cv_no_pie],
   [saved_LDFLAGS="$LDFLAGS"
    LDFLAGS="$LDFLAGS -no-pie"
@@ -7727,6 +7736,8 @@ AC_CACHE_CHECK([for -no-pie option],
      [gcc_cv_no_pie=yes],
      [gcc_cv_no_pie=no])
    LDFLAGS="$saved_LDFLAGS"])
+    ;;
+esac
 
 if test x$enable_host_shared = xyes; then
   PICFLAG=-fPIC
@@ -7740,7 +7751,9 @@ fi
 
 AC_SUBST([PICFLAG])
 
-if test x$enable_host_pie = xyes; then
+if test x$ld_host_pie_default = xyes; then
+  LD_PICFLAG=
+elif test x$enable_host_pie = xyes; then
   LD_PICFLAG=-pie
 elif test x$gcc_cv_no_pie = xyes; then
   LD_PICFLAG=-no-pie
