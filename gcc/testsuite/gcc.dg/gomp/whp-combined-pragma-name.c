@@ -12,3 +12,11 @@ f (int *a)
   for (int i = 0; i < 8; ++i)
     a[i] = i;
 }
+
+/* Keep the full directive name when the required loop construct is absent.  */
+void
+missing_for (void)
+{
+#pragma omp target teams distribute parallel /* { dg-error "expected.*for.*after.*#pragma omp target teams distribute parallel" } */
+  ;
+}

@@ -26565,7 +26565,7 @@ c_parser_omp_parallel (location_t loc, c_parser *parser,
 	   && (mask & (OMP_CLAUSE_MASK_1
 		       << PRAGMA_OMP_CLAUSE_DIST_SCHEDULE)) != 0)
     {
-      error_at (loc, "expected %<for%> after %qs", p_name);
+      error_at (loc, "expected %<for%> after %qs", p_name.c_str ());
       c_parser_skip_to_pragma_eol (parser);
       return NULL_TREE;
     }
