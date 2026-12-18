@@ -75,6 +75,14 @@ if { [check_profiling_available "-fprofile-arcs"] } {
     check_for_all_options c {--coverage} {-fprofile-arcs -ftest-coverage} {} {-lgcov}
 }
 
+# The bare-metal 32-bit x86 driver must select ELF32 even when the
+# configured assembler and linker default to x86-64.
+if { [istarget {i[34567]86-*-elf}] } {
+    foreach flags {{} {-m16} {-m32}} {
+        check_for_all_options c "$flags -fno-pie -no-pie -nostdlib -Wl,-r" {} {--32} {-m elf_i386}
+    }
+}
+
 # A matching target check must not change the driver's response, and an
 # early query must not bypass validation of a mismatched or empty target.
 set driver_target [string trim [gcc_target_compile "" "" "none" \
