@@ -2346,8 +2346,7 @@ process_one_cond_exec (class queue_elem *ce_elem)
 
       /* Construct a new pattern for the new insn.  */
       insn = copy_rtx (insn_elem->data);
-      new_name = XNEWVAR (char, strlen XSTR (insn_elem->data, 0) + 4);
-      sprintf (new_name, "*p %s", XSTR (insn_elem->data, 0));
+      new_name = concat ("*p ", XSTR (insn_elem->data, 0), NULL);
       XSTR (insn, 0) = new_name;
       pattern = rtx_alloc (COND_EXEC);
       XEXP (pattern, 0) = pred;
@@ -3656,10 +3655,7 @@ record_insn_name (int code, const char *name)
     }
 
   if (!name || name[0] == '\0')
-    {
-      new_name = XNEWVAR (char, strlen (last_real_name) + 10);
-      sprintf (new_name, "%s+%d", last_real_name, code - last_real_code);
-    }
+    new_name = xasprintf ("%s+%d", last_real_name, code - last_real_code);
   else
     {
       last_real_name = new_name = xstrdup (name);

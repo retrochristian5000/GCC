@@ -1372,7 +1372,8 @@ init_num_threads (void)
   cpusetp = NULL;
 #endif
 #ifdef _SC_NPROCESSORS_ONLN
-  nthreads_var = sysconf (_SC_NPROCESSORS_ONLN);
+  long online = sysconf (_SC_NPROCESSORS_ONLN);
+  nthreads_var = online > 0 ? online : 1;
 #endif
 }
 
@@ -1899,22 +1900,16 @@ cont1:
 	}
       else if (auto_parallel)
 	{
-	  char buf[256];
 	  init_num_threads ();
 	  if (nthreads_var == 0)
 	    nthreads_var = 1;
 	  if (verbose)
-	    fprintf (stderr, "LTO parallelism level set to %ld\n",
+	    fprintf (stderr, "LTO parallelism level set to %lu\n",
 		     nthreads_var);
-	  sprintf (buf, "-fwpa=%ld", nthreads_var);
-	  obstack_ptr_grow (&argv_obstack, xstrdup (buf));
+	  obstack_ptr_grow (&argv_obstack, xasprintf ("-fwpa=%lu", nthreads_var));
 	}
       else if (parallel > 1)
-	{
-	  char buf[256];
-	  sprintf (buf, "-fwpa=%i", parallel);
-	  obstack_ptr_grow (&argv_obstack, xstrdup (buf));
-	}
+	obstack_ptr_grow (&argv_obstack, xasprintf ("-fwpa=%d", parallel));
       else
         obstack_ptr_grow (&argv_obstack, "-fwpa");
     }
@@ -2214,8 +2209,8 @@ cont:
 	  obstack_ptr_grow (&argv_obstack, makefile);
 	  if (!jobserver)
 	    {
-	      snprintf (jobs, 31, "-j%ld",
-			auto_parallel ? nthreads_var : parallel);
+	      snprintf (jobs, sizeof jobs, "-j%lu",
+			auto_parallel ? nthreads_var : (unsigned long) parallel);
 	      obstack_ptr_grow (&argv_obstack, jobs);
 	    }
 	  obstack_ptr_grow (&argv_obstack, "all");
